@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -10,11 +11,46 @@
 
 <link rel="stylesheet" href="style.css">
 
+<style>
+.logo-time {
+    width: 35px;
+    height: 35px;
+    object-fit: contain;
+    vertical-align: middle;
+    margin: 0 8px;
+}
+
+.partida-home {
+    background: #f1f1f1;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    color: #111;
+}
+
+.partida-home strong {
+    font-size: 16px;
+}
+
+.partida-data {
+    margin-top: 10px;
+    color: #555;
+}
+
+#ranking li {
+    margin-bottom: 12px;
+}
+
+#statusInicio {
+    text-align: center;
+    font-size: 13px;
+    color: #60a5fa;
+}
+</style>
+
 </head>
 
-
 <body>
-
 
 <header class="topo">
 
@@ -23,11 +59,8 @@
 <img src="logo-vcc.png" alt="Logo VCC">
 
 <div>
-
 <h1>VCC</h1>
-
 <p>VALORANT CONSOLE CHAMPIONSHIP</p>
-
 </div>
 
 </div>
@@ -35,134 +68,89 @@
 </header>
 
 
-
 <nav class="menu">
 
 <a href="index.html">🏠 Início</a>
-
 <a href="classificacao-publica.html">🏆 Classificação</a>
-
 <a href="equipes-publico.html">👥 Equipes</a>
-
 <a href="jogadores-publico.html">👤 Jogadores</a>
-
 <a href="partidas-publico.html">🎮 Partidas</a>
-
 <a href="mvp-publico.html">⭐ MVP</a>
-
 <a href="estatisticas-publico.html">📊 Estatísticas</a>
-
 <a href="regulamento.html">📜 Regulamento</a>
 
 </nav>
+
 
 <section class="hero">
 
 <h2>🏆 A Liga Oficial do VALORANT Console</h2>
 
-<p>
-Compita. Evolua. Conquiste.
-</p>
+<p>Compita. Evolua. Conquiste.</p>
 
 <a class="botao" href="partidas-publico.html">
-
 VER PRÓXIMAS PARTIDAS
-
 </a>
 
 </section>
-
-
 
 
 <section class="card">
 
 <h2>📅 Próximas Partidas</h2>
 
-
 <div id="proximasPartidas">
-
 Carregando partidas...
-
 </div>
 
-
 </section>
-
-
 
 
 <section class="card">
 
 <h2>🏆 Classificação Atual</h2>
 
+<p id="statusInicio">Carregando dados...</p>
 
 <ol id="ranking">
-
-
-<li>
-
-Carregando classificação...
-
-</li>
-
-
+<li>Carregando classificação...</li>
 </ol>
 
+<a class="botao" href="classificacao-publica.html">
+VER CLASSIFICAÇÃO COMPLETA
+</a>
 
 </section>
-
-
 
 
 <section class="card">
 
 <h2>🌳 Playoffs</h2>
 
-
 <div id="resumoPlayoffs">
-
 Carregando playoffs...
-
 </div>
-
 
 <br>
 
-
 <a class="botao" href="playoffs-publico.html">
-
 Ver Playoffs
-
 </a>
 
-
 </section>
-
-
 
 
 <section class="card">
 
 <h2>👥 Equipes Participantes</h2>
 
-
-<p>
-
-Confira as equipes inscritas no VCC.
-
-</p>
-
+<p>Confira as equipes inscritas no VCC.</p>
 
 <a class="botao" href="equipes-publico.html">
-
 Ver Equipes
-
 </a>
 
-
 </section>
-
 
 
 <footer>
@@ -171,190 +159,447 @@ Ver Equipes
 
 </footer>
 
-<script>
 
-let ranking =
-JSON.parse(localStorage.getItem("classificacaoFinal")) || [];
-
-
-let lista =
-document.getElementById("ranking");
-
-
-if(ranking.length === 0){
-
-lista.innerHTML =
-"<li>Nenhuma classificação disponível.</li>";
-
-}
-
-else{
-
-
-lista.innerHTML = "";
-
-
-ranking.slice(0,5).forEach((equipe,index)=>{
-
-
-lista.innerHTML += `
-
-<li style="margin-bottom:15px;">
-
-<strong>${equipe.nome}</strong>
-
-<br>
-
-🏆 ${equipe.pontos} pontos
-
-</li>
-
-`;
-
-
-});
-
-
-}
-
-
-</script>
+<!-- PLAYOFFS -->
 
 <script>
 
 let playoffs =
 JSON.parse(localStorage.getItem("playoffs")) || {};
 
-
 let resumo =
 document.getElementById("resumoPlayoffs");
 
+if (!playoffs.playoff1) {
 
+    resumo.textContent = "Playoffs ainda não gerados.";
 
-if(!playoffs.playoff1){
+} else {
 
+    resumo.innerHTML = "";
 
-resumo.innerHTML =
-"Playoffs ainda não gerados.";
+    const confrontos = [
+        ["🔥 Playoff 1", playoffs.playoff1],
+        ["🔥 Playoff 2", playoffs.playoff2],
+        ["🔥 Playoff 3", playoffs.playoff3],
+        ["⚔️ Semifinal", playoffs.semi],
+        ["🏆 Final MD5", playoffs.final]
+    ];
 
-}
+    confrontos.forEach(([titulo, jogo]) => {
 
-else{
+        if (!jogo) return;
 
+        const p = document.createElement("p");
 
-resumo.innerHTML = `
+        const nome = document.createElement("strong");
+        nome.textContent = titulo;
 
+        const confronto = document.createElement("div");
+        confronto.textContent =
+            (jogo.time1 || "Aguardando") +
+            " 🆚 " +
+            (jogo.time2 || "Aguardando");
 
-<p>
-🔥 Playoff 1
-<br>
-${playoffs.playoff1.time1}
-🆚
-${playoffs.playoff1.time2}
-</p>
+        p.appendChild(nome);
+        p.appendChild(document.createElement("br"));
+        p.appendChild(confronto);
 
+        resumo.appendChild(p);
 
-<p>
-🔥 Playoff 2
-<br>
-${playoffs.playoff2.time1}
-🆚
-${playoffs.playoff2.time2}
-</p>
-
-
-<p>
-🔥 Playoff 3
-<br>
-${playoffs.playoff3.time1 || "Aguardando"}
-🆚
-${playoffs.playoff3.time2 || "Aguardando"}
-</p>
-
-
-<p>
-⚔️ Semifinal
-<br>
-${playoffs.semi.time1}
-🆚
-${playoffs.semi.time2 || "Aguardando"}
-</p>
-
-
-<p>
-🏆 Final MD5
-<br>
-${playoffs.final.time1}
-🆚
-${playoffs.final.time2 || "Aguardando"}
-</p>
-
-
-`;
+    });
 
 }
-
 
 </script>
 
-<script>
 
-let partidas =
-JSON.parse(localStorage.getItem("partidas")) || [];
+<!-- FIREBASE: PARTIDAS E CLASSIFICAÇÃO -->
+
+<script type="module">
+
+import { db } from "./firebase.js";
+
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 
-let areaPartidas =
+const areaPartidas =
 document.getElementById("proximasPartidas");
 
+const listaRanking =
+document.getElementById("ranking");
 
-if(partidas.length === 0){
+const statusInicio =
+document.getElementById("statusInicio");
 
-areaPartidas.innerHTML = 
-"📅 Nenhuma partida agendada.";
+let equipes = [];
+let partidas = [];
 
-}
-else{
-
-
-areaPartidas.innerHTML = "";
-
-
-partidas.slice(0,5).forEach((partida)=>{
+let equipesCarregadas = false;
+let partidasCarregadas = false;
 
 
-areaPartidas.innerHTML += `
+// LOCALIZAR EQUIPE
 
-<div style="margin-bottom:15px;">
+function buscarEquipe(nome) {
 
-<strong>
-
-🔥 ${partida.time1} 🆚 ${partida.time2}
-
-</strong>
-
-<br>
-
-
-${partida.finalizada ? 
-"🏆 Partida finalizada" :
-"⏳ Aguardando resultado"}
-
-
-</div>
-
-`;
-
-
-});
-
+    return equipes.find(e => e.nome === nome);
 
 }
 
+
+// ADICIONAR LOGO
+
+function adicionarLogo(container, equipe) {
+
+    if (!equipe || !equipe.logoUrl) return;
+
+    const img = document.createElement("img");
+
+    img.src = equipe.logoUrl;
+    img.alt = "Logo " + equipe.nome;
+    img.className = "logo-time";
+
+    img.onerror = () => img.remove();
+
+    container.appendChild(img);
+
+}
+
+
+// FORMATAR DATA
+
+function formatarData(data) {
+
+    if (!data) return "Data não definida";
+
+    const partes = data.split("-");
+
+    if (partes.length !== 3) return data;
+
+    return partes[2] + "/" + partes[1] + "/" + partes[0];
+
+}
+
+
+// CARREGAR PRÓXIMAS PARTIDAS
+
+function mostrarPartidas() {
+
+    const proximas = partidas
+        .filter(p => !p.finalizada)
+        .sort((a, b) => {
+
+            const dataA = (a.data || "") + " " + (a.hora || "");
+            const dataB = (b.data || "") + " " + (b.hora || "");
+
+            return dataA.localeCompare(dataB);
+
+        })
+        .slice(0, 5);
+
+
+    areaPartidas.innerHTML = "";
+
+    if (proximas.length === 0) {
+
+        areaPartidas.textContent =
+            "📅 Nenhuma partida agendada.";
+
+        return;
+
+    }
+
+
+    proximas.forEach(partida => {
+
+        const card = document.createElement("div");
+
+        card.className = "partida-home";
+
+        const confronto = document.createElement("strong");
+
+        const time1 = document.createElement("span");
+        time1.textContent = partida.time1 || "Equipe 1";
+
+        const time2 = document.createElement("span");
+        time2.textContent = partida.time2 || "Equipe 2";
+
+        adicionarLogo(confronto, buscarEquipe(partida.time1));
+
+        confronto.appendChild(time1);
+
+        const versus = document.createElement("span");
+        versus.textContent = " 🆚 ";
+
+        confronto.appendChild(versus);
+
+        adicionarLogo(confronto, buscarEquipe(partida.time2));
+
+        confronto.appendChild(time2);
+
+        const informacoes = document.createElement("div");
+
+        informacoes.className = "partida-data";
+
+        informacoes.textContent =
+            "📅 " + formatarData(partida.data) +
+            " | 🕒 " + (partida.hora || "Horário não definido");
+
+        const situacao = document.createElement("p");
+        situacao.textContent = "⏳ Aguardando resultado";
+
+        card.appendChild(confronto);
+        card.appendChild(informacoes);
+        card.appendChild(situacao);
+
+        areaPartidas.appendChild(card);
+
+    });
+
+}
+
+
+// CALCULAR CLASSIFICAÇÃO
+
+function calcularClassificacao() {
+
+    if (!equipesCarregadas || !partidasCarregadas) {
+        return;
+    }
+
+    const tabela = equipes.map(e => ({
+
+        id: e.id,
+        nome: e.nome,
+        logoUrl: e.logoUrl || "",
+
+        jogos: 0,
+        vitorias: 0,
+        derrotas: 0,
+
+        mapasV: 0,
+        mapasD: 0,
+
+        roundsF: 0,
+        roundsS: 0,
+
+        saldo: 0,
+        pontos: 0
+
+    }));
+
+
+    partidas.forEach(p => {
+
+        if (!p.finalizada) return;
+
+        const time1 = tabela.find(t => t.nome === p.time1);
+        const time2 = tabela.find(t => t.nome === p.time2);
+
+        if (!time1 || !time2) return;
+
+        const mapas1 = Number(p.mapas1) || 0;
+        const mapas2 = Number(p.mapas2) || 0;
+
+        const rounds1 = Number(p.rounds1) || 0;
+        const rounds2 = Number(p.rounds2) || 0;
+
+        time1.jogos++;
+        time2.jogos++;
+
+        time1.mapasV += mapas1;
+        time1.mapasD += mapas2;
+
+        time2.mapasV += mapas2;
+        time2.mapasD += mapas1;
+
+        time1.roundsF += rounds1;
+        time1.roundsS += rounds2;
+
+        time2.roundsF += rounds2;
+        time2.roundsS += rounds1;
+
+        time1.saldo += rounds1 - rounds2;
+        time2.saldo += rounds2 - rounds1;
+
+        if (mapas1 > mapas2) {
+
+            time1.vitorias++;
+            time2.derrotas++;
+            time1.pontos += 3;
+
+        } else if (mapas2 > mapas1) {
+
+            time2.vitorias++;
+            time1.derrotas++;
+            time2.pontos += 3;
+
+        }
+
+    });
+
+
+    tabela.sort((a, b) => {
+
+        return b.pontos - a.pontos ||
+               b.vitorias - a.vitorias ||
+               b.saldo - a.saldo;
+
+    });
+
+
+    mostrarRanking(tabela);
+
+}
+
+
+// MOSTRAR CLASSIFICAÇÃO
+
+function mostrarRanking(tabela) {
+
+    listaRanking.innerHTML = "";
+
+    if (tabela.length === 0) {
+
+        const item = document.createElement("li");
+
+        item.textContent = "Nenhuma equipe cadastrada.";
+
+        listaRanking.appendChild(item);
+
+        statusInicio.textContent = "Classificação atualizada.";
+
+        return;
+
+    }
+
+
+    tabela.slice(0, 5).forEach((equipe, index) => {
+
+        const item = document.createElement("li");
+
+        const nome = document.createElement("strong");
+
+        nome.textContent = (index + 1) + "º ";
+
+        adicionarLogo(nome, equipe);
+
+        const textoNome = document.createElement("span");
+        textoNome.textContent = equipe.nome;
+
+        nome.appendChild(textoNome);
+
+        const pontos = document.createElement("div");
+
+        pontos.textContent =
+            "🏆 " + equipe.pontos + " pontos";
+
+        item.appendChild(nome);
+        item.appendChild(pontos);
+
+        listaRanking.appendChild(item);
+
+    });
+
+    statusInicio.textContent =
+        "Classificação sincronizada com Firebase em tempo real.";
+
+}
+
+
+// ATUALIZAR TELA
+
+function atualizarTela() {
+
+    if (!equipesCarregadas || !partidasCarregadas) {
+        return;
+    }
+
+    mostrarPartidas();
+    calcularClassificacao();
+
+}
+
+
+// ESCUTAR EQUIPES
+
+onSnapshot(
+    collection(db, "equipes"),
+
+    snapshot => {
+
+        equipes = [];
+
+        snapshot.forEach(documento => {
+
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        equipesCarregadas = true;
+
+        atualizarTela();
+
+    },
+
+    erro => {
+
+        console.error(erro);
+
+        statusInicio.textContent =
+            "Erro ao carregar equipes.";
+
+    }
+
+);
+
+
+// ESCUTAR PARTIDAS
+
+onSnapshot(
+    collection(db, "partidas"),
+
+    snapshot => {
+
+        partidas = [];
+
+        snapshot.forEach(documento => {
+
+            partidas.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        partidasCarregadas = true;
+
+        atualizarTela();
+
+    },
+
+    erro => {
+
+        console.error(erro);
+
+        areaPartidas.textContent =
+            "Erro ao carregar partidas.";
+
+    }
+
+);
 
 </script>
+
 
 <script src="script.js"></script>
 
 </body>
-
 </html>
