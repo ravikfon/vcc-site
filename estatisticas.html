@@ -289,11 +289,13 @@ function mostrarJogadores() {
                 (j.equipe || "Sem equipe") +
                 ")";
 
-            jogadorSelect.appendChild(opcao);
+        jogadorSelect.appendChild(opcao);
 
         });
 
-}
+    jogadorSelect.disabled = jogadores.length === 0;
+
+      }
 
 
 // LIBERAR BOTÃO
