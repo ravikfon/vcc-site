@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -212,7 +213,7 @@ function criarMapas(qtd) {
         div.innerHTML += `
             <div class="mapa">
 
-                Mapa ${i}
+                <strong>Mapa ${i}</strong>
 
                 <br><br>
 
@@ -250,6 +251,8 @@ async function salvarSerie() {
 
     const totalMapas = fase === "final" ? 5 : 3;
 
+    const resultadosMapas = [];
+
     for (let i = 1; i <= totalMapas; i++) {
 
         const campoA = document.getElementById("m" + i + "a");
@@ -263,16 +266,37 @@ async function salvarSerie() {
         const a = Number(campoA.value);
         const b = Number(campoB.value);
 
-        if (a < 0 || b < 0 || a === b) {
+        if (
+            !Number.isInteger(a) ||
+            !Number.isInteger(b) ||
+            a < 0 ||
+            b < 0 ||
+            a === b
+        ) {
             alert("Confira os resultados. Um mapa não pode terminar empatado.");
             return;
         }
 
+        let vencedorMapa = "";
+
         if (a > b) {
+
             v1++;
+            vencedorMapa = confronto.time1;
+
         } else {
+
             v2++;
+            vencedorMapa = confronto.time2;
+
         }
+
+        resultadosMapas.push({
+            mapa: i,
+            rounds1: a,
+            rounds2: b,
+            vencedor: vencedorMapa
+        });
 
     }
 
@@ -286,6 +310,13 @@ async function salvarSerie() {
         alert("A série ainda está empatada!");
         return;
     }
+
+    // Salva o resultado completo da série
+
+    confronto.mapas1 = v1;
+    confronto.mapas2 = v2;
+
+    confronto.resultadosMapas = resultadosMapas;
 
     confronto.vencedor = vencedor;
 
@@ -321,7 +352,10 @@ async function salvarSerie() {
 
         await setDoc(documentoPlayoffs, playoffs);
 
-        alert("🏆 Série vencida por: " + vencedor);
+        alert(
+            "🏆 Série vencida por: " + vencedor +
+            "\n\nPlacar de mapas: " + v1 + " x " + v2
+        );
 
         window.location = "playoffs.html";
 
