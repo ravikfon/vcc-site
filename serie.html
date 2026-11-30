@@ -1,490 +1,341 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Série VCC</title>
 
 <style>
-
-*{
-box-sizing:border-box;
-font-family:Arial,sans-serif;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-body{
-
-margin:0;
-padding:20px;
-background:#111827;
-color:white;
-
+body {
+    margin: 0;
+    padding: 20px;
+    background: #111827;
+    color: white;
 }
 
-
-.container{
-
-max-width:800px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
-
+.container {
+    max-width: 800px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-
-h2{
-
-text-align:center;
-color:#60a5fa;
-
+h2 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-
-
-.card{
-
-background:#374151;
-padding:20px;
-margin-top:20px;
-border-radius:12px;
-text-align:center;
-
+.card {
+    background: #374151;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 12px;
+    text-align: center;
 }
 
-
-
-.time{
-
-font-size:22px;
-font-weight:bold;
-
+.time {
+    font-size: 22px;
+    font-weight: bold;
 }
 
-
-
-.mapa{
-
-background:#4b5563;
-padding:15px;
-margin-top:15px;
-border-radius:10px;
-
+.mapa {
+    background: #4b5563;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 10px;
 }
 
-
-
-input{
-
-width:60px;
-padding:8px;
-text-align:center;
-font-size:18px;
-
+input {
+    width: 60px;
+    padding: 8px;
+    text-align: center;
+    font-size: 18px;
 }
 
-
-
-button{
-
-width:100%;
-padding:12px;
-margin-top:15px;
-border:none;
-border-radius:8px;
-background:#2563eb;
-color:white;
-font-size:16px;
-
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
 }
 
-
-button:hover{
-
-background:#1d4ed8;
-
+button:hover {
+    background: #1d4ed8;
 }
-
-
-
 </style>
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
-
-<h2>🎮 Administração da Série</h2>
-
-
-<div id="serie"></div>
-
-
+    <h2>🎮 Administração da Série</h2>
+    <div id="serie">Carregando série...</div>
 </div>
-<script>
 
+<script type="module">
+
+import { auth, db } from "./firebase.js";
+
+import {
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
+    doc,
+    getDoc,
+    setDoc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
+
+const documentoPlayoffs = doc(db, "playoffs", "principal");
 
 let fase = localStorage.getItem("serieAtual");
-
-
-let playoffs =
-JSON.parse(localStorage.getItem("playoffs")) || {};
-
-
-
-let serie = document.getElementById("serie");
-
-
-
+let playoffs = {};
 let confronto = {};
 
+const serie = document.getElementById("serie");
 
+onAuthStateChanged(auth, async (user) => {
 
-function carregarSerie(){
+    if (!user || user.uid !== ADMIN_UID) {
+        window.location.href = "admin.html";
+        return;
+    }
 
+    await carregarSerie();
 
-if(!fase){
+});
 
-serie.innerHTML = "Nenhuma série selecionada.";
+async function carregarSerie() {
 
-return;
+    if (!fase) {
+        serie.innerHTML = "Nenhuma série selecionada.";
+        return;
+    }
 
-}
+    try {
 
+        const snapshot = await getDoc(documentoPlayoffs);
 
+        if (!snapshot.exists()) {
+            serie.innerHTML = "Nenhum playoff foi encontrado no Firebase.";
+            return;
+        }
 
-confronto = playoffs[fase];
+        playoffs = snapshot.data();
 
+        confronto = playoffs[fase];
 
+        if (!confronto) {
+            serie.innerHTML = "Confronto não encontrado.";
+            return;
+        }
 
-if(!confronto){
+        if (!confronto.time1 || !confronto.time2) {
+            serie.innerHTML = "Este confronto ainda está aguardando os times.";
+            return;
+        }
 
-serie.innerHTML = "Confronto não encontrado.";
+        const formato = fase === "final" ? 5 : 3;
 
-return;
+        serie.innerHTML = `
+            <div class="card">
 
-}
+                <h3>${nomeFase(fase)}</h3>
 
+                <div class="time">
+                    ${confronto.time1}
+                    🆚
+                    ${confronto.time2}
+                </div>
 
+                <p>Formato: MD${formato}</p>
 
-let formato = fase === "final" ? 5 : 3;
+                <div id="mapas"></div>
 
+                <button id="btnSalvar">
+                    💾 Salvar Série
+                </button>
 
+            </div>
+        `;
 
-serie.innerHTML = `
+        document.getElementById("btnSalvar")
+            .addEventListener("click", salvarSerie);
 
+        criarMapas(formato);
 
-<div class="card">
+    } catch (erro) {
 
+        console.error(erro);
+        serie.innerHTML = "Erro ao carregar a série do Firebase.";
 
-<h3>
-
-${nomeFase(fase)}
-
-</h3>
-
-
-<div class="time">
-
-${confronto.time1}
-
-🆚
-
-${confronto.time2}
-
-</div>
-
-
-
-<p>
-
-Formato: MD${formato}
-
-</p>
-
-
-
-<div id="mapas"></div>
-
-
-
-<button onclick="salvarSerie()">
-
-💾 Salvar Série
-
-</button>
-
-
-</div>
-
-
-`;
-
-
-
-criarMapas(formato);
-
+    }
 
 }
 
+function nomeFase(f) {
 
+    const nomes = {
+        playoff1: "🔥 Playoff 1",
+        playoff2: "🔥 Playoff 2",
+        playoff3: "🔥 Playoff 3",
+        semi: "⚔️ Semifinal",
+        final: "🏆 Final"
+    };
 
-
-function nomeFase(f){
-
-
-let nomes={
-
-playoff1:"🔥 Playoff 1",
-
-playoff2:"🔥 Playoff 2",
-
-playoff3:"🔥 Playoff 3",
-
-semi:"⚔️ Semifinal",
-
-final:"🏆 Final"
-
-};
-
-
-
-return nomes[f];
+    return nomes[f] || "Série";
 
 }
 
+function criarMapas(qtd) {
 
+    const div = document.getElementById("mapas");
 
+    div.innerHTML = "";
 
+    for (let i = 1; i <= qtd; i++) {
 
-function criarMapas(qtd){
+        div.innerHTML += `
+            <div class="mapa">
 
+                Mapa ${i}
 
-let div=document.getElementById("mapas");
+                <br><br>
 
+                ${confronto.time1}
 
-div.innerHTML="";
+                <input
+                    type="number"
+                    id="m${i}a"
+                    min="0"
+                    placeholder="0"
+                >
 
+                x
 
+                <input
+                    type="number"
+                    id="m${i}b"
+                    min="0"
+                    placeholder="0"
+                >
 
-for(let i=1;i<=qtd;i++){
+                ${confronto.time2}
 
+            </div>
+        `;
 
-div.innerHTML += `
-
-
-<div class="mapa">
-
-
-Mapa ${i}
-
-
-<br><br>
-
-
-${confronto.time1}
-
-<input type="number" id="m${i}a" min="0">
-
-
-x
-
-
-<input type="number" id="m${i}b" min="0">
-
-
-${confronto.time2}
-
-
-</div>
-
-
-`;
-
+    }
 
 }
 
+async function salvarSerie() {
 
-}
+    let v1 = 0;
+    let v2 = 0;
 
+    const totalMapas = fase === "final" ? 5 : 3;
 
+    for (let i = 1; i <= totalMapas; i++) {
 
+        const campoA = document.getElementById("m" + i + "a");
+        const campoB = document.getElementById("m" + i + "b");
 
-carregarSerie();
+        if (campoA.value === "" || campoB.value === "") {
+            alert("Preencha o resultado de todos os mapas.");
+            return;
+        }
 
-function salvarSerie(){
+        const a = Number(campoA.value);
+        const b = Number(campoB.value);
 
+        if (a < 0 || b < 0 || a === b) {
+            alert("Confira os resultados. Um mapa não pode terminar empatado.");
+            return;
+        }
 
-let v1 = 0;
-let v2 = 0;
+        if (a > b) {
+            v1++;
+        } else {
+            v2++;
+        }
 
+    }
 
-let totalMapas = fase === "final" ? 5 : 3;
+    let vencedor = "";
 
+    if (v1 > v2) {
+        vencedor = confronto.time1;
+    } else if (v2 > v1) {
+        vencedor = confronto.time2;
+    } else {
+        alert("A série ainda está empatada!");
+        return;
+    }
 
-for(let i=1;i<=totalMapas;i++){
+    confronto.vencedor = vencedor;
 
+    // Atualiza a próxima fase
 
-let a = Number(document.getElementById("m"+i+"a").value);
+    if (fase === "playoff1" || fase === "playoff2") {
 
-let b = Number(document.getElementById("m"+i+"b").value);
+        if (
+            playoffs.playoff1?.vencedor &&
+            playoffs.playoff2?.vencedor
+        ) {
 
+            playoffs.playoff3.time1 = playoffs.playoff1.vencedor;
+            playoffs.playoff3.time2 = playoffs.playoff2.vencedor;
 
+        }
 
-if(a > b){
+    }
 
-v1++;
+    if (fase === "playoff3") {
 
-}
+        playoffs.semi.time2 = vencedor;
 
+    }
 
-else if(b > a){
+    if (fase === "semi") {
 
-v2++;
+        playoffs.final.time2 = vencedor;
 
-}
+    }
 
+    try {
 
-}
+        await setDoc(documentoPlayoffs, playoffs);
 
+        alert("🏆 Série vencida por: " + vencedor);
 
+        window.location = "playoffs.html";
 
-let vencedor = "";
+    } catch (erro) {
 
+        console.error(erro);
 
+        alert("Não foi possível salvar a série no Firebase. Verifique sua conexão e seu acesso administrativo.");
 
-if(v1 > v2){
-
-vencedor = confronto.time1;
-
-}
-
-
-else if(v2 > v1){
-
-vencedor = confronto.time2;
-
-}
-
-
-else{
-
-alert("A série ainda está empatada!");
-
-return;
-
-}
-
-
-
-
-confronto.vencedor = vencedor;
-
-
-
-// Atualiza próxima fase
-
-if(fase==="playoff1"){
-
-playoffs.playoff1.vencedor = vencedor;
-
-
-}
-
-
-if(fase==="playoff2"){
-
-playoffs.playoff2.vencedor = vencedor;
-
-
-}
-
-
-
-if(
-playoffs.playoff1.vencedor &&
-playoffs.playoff2.vencedor
-){
-
-
-playoffs.playoff3.time1 =
-playoffs.playoff1.vencedor;
-
-
-playoffs.playoff3.time2 =
-playoffs.playoff2.vencedor;
-
-
-}
-
-
-
-if(fase==="playoff3"){
-
-
-playoffs.playoff3.vencedor = vencedor;
-
-playoffs.semi.time2 = vencedor;
-
-
-}
-
-
-
-if(fase==="semi"){
-
-
-playoffs.semi.vencedor = vencedor;
-
-playoffs.final.time2 = vencedor;
-
-
-}
-
-
-
-if(fase==="final"){
-
-
-playoffs.final.vencedor = vencedor;
-
-
-}
-
-
-
-localStorage.setItem(
-
-"playoffs",
-
-JSON.stringify(playoffs)
-
-);
-
-
-
-alert(
-"🏆 Série vencida por: " + vencedor
-);
-
-
-
-window.location="playoffs.html";
-
+    }
 
 }
 
 </script>
 
-
 </body>
-
 </html>

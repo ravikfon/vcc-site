@@ -1,519 +1,726 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Playoffs VCC</title>
 
 <style>
-
-*{
-box-sizing:border-box;
-font-family:Arial,sans-serif;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-body{
-margin:0;
-padding:20px;
-background:#111827;
-color:white;
+body {
+    margin: 0;
+    padding: 20px;
+    background: #111827;
+    color: white;
 }
 
-
-.container{
-
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
-
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-
-h2{
-
-text-align:center;
-color:#60a5fa;
-
+h2 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-
-
-button{
-
-width:100%;
-padding:12px;
-margin-top:10px;
-border:none;
-border-radius:8px;
-background:#2563eb;
-color:white;
-font-size:16px;
-cursor:pointer;
-
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
 }
 
-
-button:hover{
-
-background:#1d4ed8;
-
+button:hover {
+    background: #1d4ed8;
 }
 
-
-
-.jogo{
-
-background:#374151;
-padding:20px;
-margin-top:15px;
-border-radius:12px;
-text-align:center;
-
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
-
-.time{
-
-font-size:18px;
-font-weight:bold;
-
+.jogo {
+    background: #374151;
+    padding: 20px;
+    margin-top: 15px;
+    border-radius: 12px;
+    text-align: center;
 }
 
-
-
-.fase{
-
-color:#93c5fd;
-font-size:20px;
-margin-bottom:10px;
-
+.time {
+    font-size: 18px;
+    font-weight: bold;
 }
 
-
-.final{
-
-border:2px solid #facc15;
-
+.fase {
+    color: #93c5fd;
+    font-size: 20px;
+    margin-bottom: 10px;
 }
 
-
-.campeao{
-
-background:#facc15;
-color:#111;
-font-size:22px;
-font-weight:bold;
-
+.final {
+    border: 2px solid #facc15;
 }
 
-
-
-.aguardando{
-
-color:#9ca3af;
-
+.campeao {
+    background: #facc15;
+    color: #111;
+    font-size: 22px;
+    font-weight: bold;
 }
 
+.aguardando {
+    color: #9ca3af;
+}
 
+#status {
+    text-align: center;
+    color: #93c5fd;
+    margin: 15px 0;
+}
 </style>
-
 </head>
 
-
-<body>
-
+<body style="visibility:hidden">
 
 <div class="container">
 
+    <h2>🏆 Playoffs VCC</h2>
 
-<h2>🏆 Playoffs VCC</h2>
+    <p id="status">Verificando acesso...</p>
 
+    <button id="btnGerar" disabled>
+        Gerar Nova Chave
+    </button>
 
-<button onclick="gerarPlayoffs()">
+    <button id="btnLimpar" disabled>
+        🗑️ Limpar Playoffs
+    </button>
 
-Gerar Nova Chave
-
-</button>
-
-<button onclick="limparPlayoffs()">
-🗑️ Limpar Playoffs
-</button>
-
-
-<div id="chave"></div>
-
+    <div id="chave"></div>
 
 </div>
 
+<script type="module">
 
-<script>
+import { auth, db } from "./firebase.js";
 
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-let playoffs =
-JSON.parse(localStorage.getItem("playoffs")) || {};
+import {
+    collection,
+    onSnapshot,
+    doc,
+    setDoc,
+    deleteDoc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2";
 
+const documentoPlayoffs = doc(db, "playoffs", "principal");
 
-function salvar(){
+const status = document.getElementById("status");
+const chave = document.getElementById("chave");
+const btnGerar = document.getElementById("btnGerar");
+const btnLimpar = document.getElementById("btnLimpar");
 
+let equipes = [];
+let partidas = [];
+let playoffs = {};
 
-localStorage.setItem(
-
-"playoffs",
-
-JSON.stringify(playoffs)
-
-);
-
-
-}
-function gerarPlayoffs(){
-
-
-let tabela =
-JSON.parse(localStorage.getItem("classificacaoFinal")) || [];
-
-
-
-if(tabela.length < 6){
-
-alert("Abra primeiro a classificação para gerar a tabela!");
-
-return;
-
-}
+let equipesCarregadas = false;
+let partidasCarregadas = false;
+let sistemaIniciado = false;
 
 
+// VERIFICAR ACESSO ADMINISTRATIVO
 
-playoffs = {
+onAuthStateChanged(auth, async usuario => {
 
+    if (!usuario || usuario.uid !== ADMIN_UID) {
 
-primeiro:tabela[0].nome,
+        status.textContent = "Acesso não autorizado.";
 
-segundo:tabela[1].nome,
+        if (usuario) {
+            await signOut(auth);
+        }
 
+        window.location.href = "admin.html";
+        return;
+    }
 
+    document.body.style.visibility = "visible";
 
-playoff1:{
+    status.textContent = "Conectado ao Firebase";
 
-time1:tabela[2].nome,
+    iniciarSistema();
 
-time2:tabela[5].nome,
-
-vencedor:""
-
-},
-
-
-
-playoff2:{
-
-time1:tabela[3].nome,
-
-time2:tabela[4].nome,
-
-vencedor:""
-
-},
+});
 
 
+// INICIAR SISTEMA
 
-playoff3:{
+function iniciarSistema() {
 
-time1:"",
+    if (sistemaIniciado) return;
 
-time2:"",
+    sistemaIniciado = true;
 
-vencedor:""
-
-},
-
-
-
-semi:{
-
-time1:tabela[1].nome,
-
-time2:"",
-
-vencedor:""
-
-},
-
-
-
-final:{
-
-time1:tabela[0].nome,
-
-time2:"",
-
-formato:"MD5",
-
-vencedor:""
+    observarEquipes();
+    observarPartidas();
+    observarPlayoffs();
 
 }
 
 
-};
+// OBSERVAR EQUIPES
 
+function observarEquipes() {
 
+    onSnapshot(
+        collection(db, "equipes"),
 
-salvar();
+        snapshot => {
 
-mostrar();
+            equipes = [];
 
+            snapshot.forEach(documento => {
 
-}
+                equipes.push({
+                    id: documento.id,
+                    ...documento.data()
+                });
 
+            });
 
+            equipesCarregadas = true;
 
+            liberarGeracao();
 
+        },
 
-function abrirSerie(fase){
+        erro => {
 
+            console.error(erro);
+            status.textContent = "Erro ao carregar equipes.";
 
-localStorage.setItem(
-
-"serieAtual",
-
-fase
-
-);
-
-
-
-window.location="serie.html";
-
-
-}
-function mostrar(){
-
-
-let div = document.getElementById("chave");
-
-
-div.innerHTML="";
-
-
-
-if(!playoffs.playoff1){
-
-return;
+        }
+    );
 
 }
 
 
+// OBSERVAR PARTIDAS
 
-div.innerHTML += `
+function observarPartidas() {
 
+    onSnapshot(
+        collection(db, "partidas"),
 
+        snapshot => {
 
-<div class="jogo">
+            partidas = [];
 
-<div class="fase">🔥 Playoff 1</div>
+            snapshot.forEach(documento => {
 
+                partidas.push({
+                    id: documento.id,
+                    ...documento.data()
+                });
 
-<div class="time">
+            });
 
-${playoffs.playoff1.time1}
+            partidasCarregadas = true;
 
-🆚
+            liberarGeracao();
 
-${playoffs.playoff1.time2}
+        },
 
-</div>
+        erro => {
 
+            console.error(erro);
+            status.textContent = "Erro ao carregar partidas.";
 
-<button onclick="abrirSerie('playoff1')">
-
-🎮 Administrar Série
-
-</button>
-
-
-</div>
-
-
-
-
-
-<div class="jogo">
-
-<div class="fase">🔥 Playoff 2</div>
-
-
-<div class="time">
-
-${playoffs.playoff2.time1}
-
-🆚
-
-${playoffs.playoff2.time2}
-
-</div>
-
-
-<button onclick="abrirSerie('playoff2')">
-
-🎮 Administrar Série
-
-</button>
-
-
-</div>
-
-
-
-
-
-<div class="jogo">
-
-<div class="fase">🔥 Playoff 3</div>
-
-
-<div class="time">
-
-${playoffs.playoff3.time1 || "Aguardando"}
-
-🆚
-
-${playoffs.playoff3.time2 || "Aguardando"}
-
-</div>
-
-
-<button onclick="abrirSerie('playoff3')">
-
-🎮 Administrar Série
-
-</button>
-
-
-</div>
-
-
-
-
-
-<div class="jogo">
-
-<div class="fase">⚔️ Semifinal</div>
-
-
-<div class="time">
-
-${playoffs.semi.time1}
-
-🆚
-
-${playoffs.semi.time2 || "Aguardando"}
-
-</div>
-
-
-<button onclick="abrirSerie('semi')">
-
-🎮 Administrar Série
-
-</button>
-
-
-</div>
-
-
-
-
-
-<div class="jogo final">
-
-<div class="fase">🏆 FINAL MD5</div>
-
-
-<div class="time">
-
-${playoffs.final.time1}
-
-🆚
-
-${playoffs.final.time2 || "Aguardando"}
-
-</div>
-
-
-<button onclick="abrirSerie('final')">
-
-🎮 Administrar Série
-
-</button>
-
-
-</div>
-
-
-
-`;
-
-
-
-if(playoffs.final.vencedor){
-
-
-div.innerHTML += `
-
-
-<div class="jogo campeao">
-
-
-🏆 CAMPEÃO VCC
-
-
-<br><br>
-
-
-${playoffs.final.vencedor}
-
-
-</div>
-
-
-`;
+        }
+    );
 
 }
 
 
+// OBSERVAR PLAYOFFS NO FIREBASE
+
+function observarPlayoffs() {
+
+    onSnapshot(
+        documentoPlayoffs,
+
+        snapshot => {
+
+            if (snapshot.exists()) {
+
+                playoffs = snapshot.data();
+
+            } else {
+
+                playoffs = {};
+
+            }
+
+            mostrar();
+
+            status.textContent = "Playoffs sincronizados com Firebase";
+
+        },
+
+        erro => {
+
+            console.error(erro);
+            status.textContent = "Erro ao carregar os playoffs.";
+
+        }
+    );
 
 }
 
 
+// LIBERAR BOTÃO DE GERAÇÃO
 
-function limparPlayoffs(){
+function liberarGeracao() {
 
-if(confirm("Tem certeza que deseja apagar todos os playoffs?")){
+    if (!equipesCarregadas || !partidasCarregadas) {
+        return;
+    }
 
-localStorage.removeItem("playoffs");
-
-playoffs = {};
-
-document.getElementById("chave").innerHTML = "";
-
-alert("Playoffs apagados com sucesso.");
+    btnGerar.disabled = false;
+    btnLimpar.disabled = false;
 
 }
 
+
+// CALCULAR CLASSIFICAÇÃO
+
+function calcularClassificacao() {
+
+    const tabela = equipes.map(e => ({
+
+        id: e.id,
+        nome: e.nome,
+        jogos: 0,
+        vitorias: 0,
+        derrotas: 0,
+        mapasV: 0,
+        mapasD: 0,
+        roundsF: 0,
+        roundsS: 0,
+        saldo: 0,
+        pontos: 0
+
+    }));
+
+    partidas.forEach(p => {
+
+        if (!p.finalizada) return;
+
+        const time1 = tabela.find(t => t.nome === p.time1);
+        const time2 = tabela.find(t => t.nome === p.time2);
+
+        if (!time1 || !time2) return;
+
+        const mapas1 = Number(p.mapas1) || 0;
+        const mapas2 = Number(p.mapas2) || 0;
+
+        const rounds1 = Number(p.rounds1) || 0;
+        const rounds2 = Number(p.rounds2) || 0;
+
+        time1.jogos++;
+        time2.jogos++;
+
+        time1.mapasV += mapas1;
+        time1.mapasD += mapas2;
+
+        time2.mapasV += mapas2;
+        time2.mapasD += mapas1;
+
+        time1.roundsF += rounds1;
+        time1.roundsS += rounds2;
+
+        time2.roundsF += rounds2;
+        time2.roundsS += rounds1;
+
+        time1.saldo += rounds1 - rounds2;
+        time2.saldo += rounds2 - rounds1;
+
+        if (mapas1 > mapas2) {
+
+            time1.vitorias++;
+            time2.derrotas++;
+            time1.pontos += 3;
+
+        } else if (mapas2 > mapas1) {
+
+            time2.vitorias++;
+            time1.derrotas++;
+            time2.pontos += 3;
+
+        }
+
+    });
+
+
+    tabela.sort((a, b) => {
+
+        if (b.pontos !== a.pontos) {
+            return b.pontos - a.pontos;
+        }
+
+        if (b.vitorias !== a.vitorias) {
+            return b.vitorias - a.vitorias;
+        }
+
+        return b.saldo - a.saldo;
+
+    });
+
+    return tabela;
+
 }
 
-mostrar();
 
+// GERAR NOVA CHAVE
+
+async function gerarPlayoffs() {
+
+    if (!equipesCarregadas || !partidasCarregadas) {
+        alert("Aguarde o carregamento dos dados.");
+        return;
+    }
+
+    const tabela = calcularClassificacao();
+
+    if (tabela.length < 6) {
+        alert("É necessário ter pelo menos 6 equipes cadastradas.");
+        return;
+    }
+
+    const confirmar = confirm(
+        "Gerar uma nova chave de playoffs? Isso substituirá a chave atual e seus resultados."
+    );
+
+    if (!confirmar) return;
+
+    const novaChave = {
+
+        primeiro: tabela[0].nome,
+        segundo: tabela[1].nome,
+
+        playoff1: {
+            time1: tabela[2].nome,
+            time2: tabela[5].nome,
+            vencedor: ""
+        },
+
+        playoff2: {
+            time1: tabela[3].nome,
+            time2: tabela[4].nome,
+            vencedor: ""
+        },
+
+        playoff3: {
+            time1: "",
+            time2: "",
+            vencedor: ""
+        },
+
+        semi: {
+            time1: tabela[1].nome,
+            time2: "",
+            vencedor: ""
+        },
+
+        final: {
+            time1: tabela[0].nome,
+            time2: "",
+            formato: "MD5",
+            vencedor: ""
+        }
+
+    };
+
+    try {
+
+        btnGerar.disabled = true;
+
+        await setDoc(documentoPlayoffs, novaChave);
+
+        status.textContent = "Nova chave gerada com sucesso!";
+
+        alert("🏆 Nova chave de playoffs gerada!");
+
+    } catch (erro) {
+
+        console.error(erro);
+
+        alert("Erro ao gerar a chave. Verifique o Firebase.");
+
+    } finally {
+
+        btnGerar.disabled = false;
+
+    }
+
+}
+
+
+// ABRIR SÉRIE
+
+function abrirSerie(fase) {
+
+    const confronto = playoffs[fase];
+
+    if (!confronto || !confronto.time1 || !confronto.time2) {
+
+        alert("Este confronto ainda está aguardando os times.");
+        return;
+
+    }
+
+    localStorage.setItem("serieAtual", fase);
+
+    window.location = "serie.html";
+
+}
+
+
+// MOSTRAR PLAYOFFS
+
+function mostrar() {
+
+    chave.innerHTML = "";
+
+    if (!playoffs.playoff1) {
+        chave.innerHTML = "<p class='aguardando'>Nenhuma chave de playoffs foi gerada.</p>";
+        return;
+    }
+
+    chave.innerHTML += `
+
+        <div class="jogo">
+
+            <div class="fase">🔥 Playoff 1</div>
+
+            <div class="time">
+                ${playoffs.playoff1.time1}
+                🆚
+                ${playoffs.playoff1.time2}
+            </div>
+
+            <p class="aguardando">
+                ${playoffs.playoff1.vencedor
+                    ? "🏆 Vencedor: " + playoffs.playoff1.vencedor
+                    : "Aguardando resultado"}
+            </p>
+
+            <button id="abrir-playoff1">
+                🎮 Administrar Série
+            </button>
+
+        </div>
+
+
+        <div class="jogo">
+
+            <div class="fase">🔥 Playoff 2</div>
+
+            <div class="time">
+                ${playoffs.playoff2.time1}
+                🆚
+                ${playoffs.playoff2.time2}
+            </div>
+
+            <p class="aguardando">
+                ${playoffs.playoff2.vencedor
+                    ? "🏆 Vencedor: " + playoffs.playoff2.vencedor
+                    : "Aguardando resultado"}
+            </p>
+
+            <button id="abrir-playoff2">
+                🎮 Administrar Série
+            </button>
+
+        </div>
+
+
+        <div class="jogo">
+
+            <div class="fase">🔥 Playoff 3</div>
+
+            <div class="time">
+                ${playoffs.playoff3.time1 || "Aguardando"}
+                🆚
+                ${playoffs.playoff3.time2 || "Aguardando"}
+            </div>
+
+            <p class="aguardando">
+                ${playoffs.playoff3.vencedor
+                    ? "🏆 Vencedor: " + playoffs.playoff3.vencedor
+                    : "Aguardando resultado"}
+            </p>
+
+            <button id="abrir-playoff3">
+                🎮 Administrar Série
+            </button>
+
+        </div>
+
+
+        <div class="jogo">
+
+            <div class="fase">⚔️ Semifinal</div>
+
+            <div class="time">
+                ${playoffs.semi.time1}
+                🆚
+                ${playoffs.semi.time2 || "Aguardando"}
+            </div>
+
+            <p class="aguardando">
+                ${playoffs.semi.vencedor
+                    ? "🏆 Vencedor: " + playoffs.semi.vencedor
+                    : "Aguardando resultado"}
+            </p>
+
+            <button id="abrir-semi">
+                🎮 Administrar Série
+            </button>
+
+        </div>
+
+
+        <div class="jogo final">
+
+            <div class="fase">🏆 FINAL MD5</div>
+
+            <div class="time">
+                ${playoffs.final.time1}
+                🆚
+                ${playoffs.final.time2 || "Aguardando"}
+            </div>
+
+            <p class="aguardando">
+                ${playoffs.final.vencedor
+                    ? "🏆 Vencedor: " + playoffs.final.vencedor
+                    : "Aguardando resultado"}
+            </p>
+
+            <button id="abrir-final">
+                🎮 Administrar Série
+            </button>
+
+        </div>
+
+    `;
+
+
+    document.getElementById("abrir-playoff1")
+        .addEventListener("click", () => abrirSerie("playoff1"));
+
+    document.getElementById("abrir-playoff2")
+        .addEventListener("click", () => abrirSerie("playoff2"));
+
+    document.getElementById("abrir-playoff3")
+        .addEventListener("click", () => abrirSerie("playoff3"));
+
+    document.getElementById("abrir-semi")
+        .addEventListener("click", () => abrirSerie("semi"));
+
+    document.getElementById("abrir-final")
+        .addEventListener("click", () => abrirSerie("final"));
+
+
+    if (playoffs.final.vencedor) {
+
+        chave.innerHTML += `
+
+            <div class="jogo campeao">
+
+                🏆 CAMPEÃO VCC
+
+                <br><br>
+
+                ${playoffs.final.vencedor}
+
+            </div>
+
+        `;
+
+    }
+
+}
+
+
+// LIMPAR PLAYOFFS
+
+async function limparPlayoffs() {
+
+    const confirmar = confirm(
+        "Tem certeza que deseja apagar todos os playoffs?"
+    );
+
+    if (!confirmar) return;
+
+    try {
+
+        btnLimpar.disabled = true;
+
+        await deleteDoc(documentoPlayoffs);
+
+        playoffs = {};
+
+        mostrar();
+
+        status.textContent = "Playoffs apagados do Firebase.";
+
+        alert("Playoffs apagados com sucesso.");
+
+    } catch (erro) {
+
+        console.error(erro);
+
+        alert("Erro ao apagar os playoffs. Verifique o Firebase.");
+
+    } finally {
+
+        btnLimpar.disabled = false;
+
+    }
+
+}
+
+
+// EVENTOS DOS BOTÕES
+
+btnGerar.addEventListener("click", gerarPlayoffs);
+
+btnLimpar.addEventListener("click", limparPlayoffs);
 
 </script>
 
-
 </body>
-
 </html>
