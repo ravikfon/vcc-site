@@ -1,226 +1,194 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Painel Administrativo</title>
+<title>VCC - Painel Administrativo</title>
 
 <style>
-
-*{
-box-sizing:border-box;
-font-family:Arial, sans-serif;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-body{
-margin:0;
-background:#f1f1f1;
+body {
+    margin: 0;
+    background: #f1f1f1;
+    visibility: hidden;
 }
 
-.menu{
-position:fixed;
-width:220px;
-height:100%;
-background:#111;
-color:white;
-padding:20px;
+.menu {
+    position: fixed;
+    width: 220px;
+    height: 100%;
+    background: #111;
+    color: white;
+    padding: 20px;
+    overflow-y: auto;
 }
 
-.menu h2{
-text-align:center;
+.menu h2 {
+    text-align: center;
 }
 
-.menu button{
-width:100%;
-padding:12px;
-margin-top:10px;
-border:none;
-background:#0066ff;
-color:white;
-border-radius:5px;
+.menu button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    background: #0066ff;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
 }
 
-.conteudo{
-margin-left:220px;
-padding:30px;
+.menu button:hover {
+    background: #0052cc;
 }
 
-.cards{
-display:flex;
-gap:20px;
-flex-wrap:wrap;
+.conteudo {
+    margin-left: 220px;
+    padding: 30px;
 }
 
-.card{
-background:white;
-padding:20px;
-width:200px;
-border-radius:10px;
-box-shadow:0 0 10px #ccc;
+.cards {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
 }
 
-.card h3{
-margin:0;
-color:#0066ff;
+.card {
+    background: white;
+    padding: 20px;
+    width: 200px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px #ccc;
 }
 
-@media(max-width:600px){
-
-.menu{
-position:relative;
-width:100%;
-height:auto;
+.card h3 {
+    margin: 0;
+    color: #0066ff;
 }
 
-.conteudo{
-margin-left:0;
-}
+@media(max-width:600px) {
+    .menu {
+        position: relative;
+        width: 100%;
+        height: auto;
+    }
 
+    .conteudo {
+        margin-left: 0;
+        padding: 20px;
+    }
 }
-
 </style>
-
 </head>
-
 
 <body>
 
-
 <div class="menu">
 
-<h2>ADMIN</h2>
+    <h2>VCC ADMIN</h2>
 
-<button>Início</button>
-
-<button onclick="abrirUsuarios()">Usuários</button>
-
-<button onclick="abrirEquipes()">Equipes</button>
-
-<button onclick="abrirJogadores()">👤 Jogadores</button>
-
-<button onclick="abrirClassificacao()">Classificação</button>
-
-<button onclick="abrirPartidas()">Partidas</button>
-
-<button onclick="abrirPlayoffs()">🏆 Playoffs</button>
-
-<button onclick="abrirMVP()">⭐ Ranking MVP</button>
-
-<button onclick="abrirEstatisticas()">📊 Estatísticas</button>
-
-<button>Configurações</button>
-
-<button onclick="sair()">Sair</button>
+    <button onclick="abrirInicio()">Início</button>
+    <button onclick="abrirUsuarios()">Usuários</button>
+    <button onclick="abrirEquipes()">Equipes</button>
+    <button onclick="abrirJogadores()">👤 Jogadores</button>
+    <button onclick="abrirClassificacao()">Classificação</button>
+    <button onclick="abrirPartidas()">Partidas</button>
+    <button onclick="abrirPlayoffs()">🏆 Playoffs</button>
+    <button onclick="abrirMVP()">⭐ Ranking MVP</button>
+    <button onclick="abrirEstatisticas()">📊 Estatísticas</button>
+    <button onclick="limparPlayoffs()">🗑️ Limpar Playoffs</button>
+    <button onclick="abrirConfiguracoes()">Configurações</button>
+    <button onclick="sair()">Sair</button>
 
 </div>
-
-
 
 <div class="conteudo">
 
-<h1>Bem-vindo ao Painel</h1>
+    <h1>Bem-vindo ao Painel</h1>
+    <p>Área administrativa do VCC Championship.</p>
 
-<p>Área administrativa do sistema.</p>
+    <div class="cards">
 
+        <div class="card">
+            <h3 id="totalUsuarios">0</h3>
+            <p>Usuários</p>
+        </div>
 
-<div class="cards">
+        <div class="card">
+            <h3 id="totalEquipes">0</h3>
+            <p>Equipes</p>
+        </div>
 
-<div class="card">
-<h3 id="totalUsuarios">0</h3>
-<p>Usuários</p>
-</div>
+        <div class="card">
+            <h3 id="totalPartidas">0</h3>
+            <p>Partidas</p>
+        </div>
 
-
-<div class="card">
-<h3>0</h3>
-<p>Cadastros</p>
-</div>
-
-
-<div class="card">
-<h3>0</h3>
-<p>Visitas</p>
-</div>
-
+    </div>
 
 </div>
 
+<script type="module">
 
-</div>
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
+import { auth } from "./firebase.js";
 
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
 
-<script>
+onAuthStateChanged(auth, async (user) => {
 
-function sair(){
+    if (!user || user.uid !== ADMIN_UID) {
 
-window.location="admin.html";
+        if (user) {
+            await signOut(auth);
+        }
 
-}
+        window.location.replace("admin.html");
+        return;
+    }
 
+    document.body.style.visibility = "visible";
 
-function abrirUsuarios(){
+});
 
-window.location="usuarios.html";
+window.sair = async function () {
 
-}
+    try {
+        await signOut(auth);
+        window.location.replace("admin.html");
+    } catch (erro) {
+        console.error("Erro ao sair:", erro);
+        alert("Não foi possível encerrar a sessão.");
+    }
 
-function abrirJogadores(){
+};
 
-window.location="jogadores.html";
+window.abrirInicio = () => window.location.href = "painel.html";
+window.abrirUsuarios = () => window.location.href = "usuarios.html";
+window.abrirEquipes = () => window.location.href = "equipes.html";
+window.abrirJogadores = () => window.location.href = "jogadores.html";
+window.abrirClassificacao = () => window.location.href = "classificacao.html";
+window.abrirPartidas = () => window.location.href = "partidas.html";
+window.abrirPlayoffs = () => window.location.href = "playoffs.html";
+window.abrirMVP = () => window.location.href = "mvp.html";
+window.abrirEstatisticas = () => window.location.href = "estatisticas.html";
+window.abrirConfiguracoes = () => window.location.href = "configuracoes.html";
 
-}
-
-
-function abrirEquipes(){
-
-window.location="equipes.html";
-
-}
-
-
-function abrirClassificacao(){
-
-window.location="classificacao.html";
-
-}
-
-
-function abrirPartidas(){
-
-window.location="partidas.html";
-
-}
-
-
-function abrirPlayoffs(){
-
-window.location="playoffs.html";
-
-}
-
-function abrirMVP(){
-
-window.location="mvp.html";
-
-}
-
-function abrirEstatisticas(){
-
-window.location="estatisticas.html";
-
-}
-
-
-let listaUsuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
-
-document.getElementById("totalUsuarios").innerHTML = listaUsuarios.length;
-
+window.limparPlayoffs = function () {
+    alert("A limpeza dos playoffs será implementada na próxima etapa.");
+};
 
 </script>
-
 
 </body>
 </html>
