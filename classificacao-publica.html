@@ -1,6 +1,8 @@
 
+
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,7 +42,7 @@ h1 {
 
 table {
     width: 100%;
-    min-width: 700px;
+    min-width: 750px;
     border-collapse: collapse;
     margin-top: 20px;
 }
@@ -60,12 +62,15 @@ tr:hover {
     background: #374151;
 }
 
+.lider {
+    background: #423b20;
+    font-weight: bold;
+}
+
 .equipe-nome {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
     gap: 10px;
-    min-width: 130px;
     text-align: left;
 }
 
@@ -86,6 +91,21 @@ tr:hover {
     padding: 12px;
     border-radius: 8px;
 }
+
+#status {
+    text-align: center;
+    color: #93c5fd;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 12px;
+    }
+}
 </style>
 </head>
 
@@ -94,6 +114,8 @@ tr:hover {
 <div class="container">
 
 <h1>🏆 Classificação VCC</h1>
+
+<p id="status">Carregando classificação...</p>
 
 <div class="tabela-container">
 
@@ -131,112 +153,276 @@ import { db } from "./firebase.js";
 
 import {
     collection,
-    getDocs
+    onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const corpo = document.getElementById("tabela");
+const status = document.getElementById("status");
 
-async function carregarClassificacao() {
+let equipes = [];
+let partidas = [];
 
-    const tabela =
-        JSON.parse(localStorage.getItem("classificacaoFinal")) || [];
+let equipesCarregadas = false;
+let partidasCarregadas = false;
 
-    if (tabela.length === 0) {
-        corpo.innerHTML = `
-            <tr>
-                <td colspan="9">
-                    Nenhuma classificação disponível.
-                </td>
-            </tr>
-        `;
+
+// CALCULAR CLASSIFICAÇÃO
+
+function calcularClassificacao() {
+
+    if (!equipesCarregadas || !partidasCarregadas) {
         return;
     }
 
-    try {
+    const tabela = equipes.map(e => ({
+        id: e.id,
+        nome: e.nome,
+        logoUrl: e.logoUrl || "",
+        jogos: 0,
+        vitorias: 0,
+        derrotas: 0,
+        mapasV: 0,
+        mapasD: 0,
+        roundsF: 0,
+        roundsS: 0,
+        saldo: 0,
+        pontos: 0
+    }));
 
-        const snapshot = await getDocs(collection(db, "equipes"));
 
-        const logos = {};
+    partidas.forEach(p => {
 
-        snapshot.forEach(documento => {
-            const equipe = documento.data();
+        if (!p.finalizada) return;
 
-            if (equipe.nome) {
-                logos[equipe.nome] = equipe.logoUrl || "";
-            }
-        });
+        const time1 = tabela.find(t => t.nome === p.time1);
+        const time2 = tabela.find(t => t.nome === p.time2);
 
-        corpo.innerHTML = "";
+        if (!time1 || !time2) return;
 
-        tabela.forEach((equipe, index) => {
+        const mapas1 = Number(p.mapas1) || 0;
+        const mapas2 = Number(p.mapas2) || 0;
+        const rounds1 = Number(p.rounds1) || 0;
+        const rounds2 = Number(p.rounds2) || 0;
 
-            const linha = document.createElement("tr");
+        // Jogos
+        time1.jogos++;
+        time2.jogos++;
 
-            const posicao = document.createElement("td");
-            posicao.textContent = `${index + 1}º`;
-            linha.appendChild(posicao);
+        // Mapas
+        time1.mapasV += mapas1;
+        time1.mapasD += mapas2;
 
-            const nomeCelula = document.createElement("td");
+        time2.mapasV += mapas2;
+        time2.mapasD += mapas1;
 
-            const nomeContainer = document.createElement("div");
-            nomeContainer.className = "equipe-nome";
+        // Rounds
+        time1.roundsF += rounds1;
+        time1.roundsS += rounds2;
 
-            const logoUrl = logos[equipe.nome];
+        time2.roundsF += rounds2;
+        time2.roundsS += rounds1;
 
-            if (logoUrl) {
-                const imagem = document.createElement("img");
-                imagem.src = logoUrl;
-                imagem.alt = `Logo ${equipe.nome}`;
-                imagem.className = "logo-equipe";
+        // Saldo
+        time1.saldo += rounds1 - rounds2;
+        time2.saldo += rounds2 - rounds1;
 
-                imagem.onerror = () => imagem.remove();
+        // Vitória e pontuação
+        if (mapas1 > mapas2) {
 
-                nomeContainer.appendChild(imagem);
-            }
+            time1.vitorias++;
+            time2.derrotas++;
+            time1.pontos += 3;
 
-            const nome = document.createElement("span");
-            nome.textContent = equipe.nome || "Equipe";
+        } else if (mapas2 > mapas1) {
 
-            nomeContainer.appendChild(nome);
-            nomeCelula.appendChild(nomeContainer);
-            linha.appendChild(nomeCelula);
+            time2.vitorias++;
+            time1.derrotas++;
+            time2.pontos += 3;
 
-            const valores = [
-                equipe.jogos,
-                equipe.vitorias,
-                equipe.derrotas,
-                `${equipe.mapasV}-${equipe.mapasD}`,
-                `${equipe.roundsF}-${equipe.roundsS}`,
-                equipe.saldo,
-                equipe.pontos
-            ];
+        }
 
-            valores.forEach(valor => {
-                const celula = document.createElement("td");
-                celula.textContent = valor ?? 0;
-                linha.appendChild(celula);
-            });
+    });
 
-            corpo.appendChild(linha);
 
-        });
+    // ORDEM DA CLASSIFICAÇÃO
+    // 1. Pontos
+    // 2. Vitórias
+    // 3. Saldo de rounds
 
-    } catch (erro) {
+    tabela.sort((a, b) => {
 
-        console.error("Erro ao carregar logos:", erro);
+        if (b.pontos !== a.pontos) {
+            return b.pontos - a.pontos;
+        }
 
-        corpo.innerHTML = `
-            <tr>
-                <td colspan="9">
-                    Não foi possível carregar as equipes.
-                </td>
-            </tr>
-        `;
+        if (b.vitorias !== a.vitorias) {
+            return b.vitorias - a.vitorias;
+        }
 
-    }
+        return b.saldo - a.saldo;
+
+    });
+
+
+    mostrarTabela(tabela);
+
 }
 
-carregarClassificacao();
+
+// MOSTRAR TABELA
+
+function mostrarTabela(tabela) {
+
+    corpo.innerHTML = "";
+
+    if (tabela.length === 0) {
+
+        const linha = document.createElement("tr");
+        const celula = document.createElement("td");
+
+        celula.colSpan = 9;
+        celula.textContent = "Nenhuma equipe cadastrada.";
+
+        linha.appendChild(celula);
+        corpo.appendChild(linha);
+
+        status.textContent = "Classificação atualizada";
+
+        return;
+    }
+
+
+    tabela.forEach((e, index) => {
+
+        const linha = document.createElement("tr");
+
+        if (index === 0) {
+            linha.className = "lider";
+        }
+
+        function adicionarCelula(valor) {
+
+            const celula = document.createElement("td");
+            celula.textContent = valor;
+            linha.appendChild(celula);
+
+        }
+
+        adicionarCelula(`${index + 1}º`);
+
+
+        // NOME E LOGO
+
+        const celulaEquipe = document.createElement("td");
+
+        const nomeContainer = document.createElement("div");
+        nomeContainer.className = "equipe-nome";
+
+        if (e.logoUrl) {
+
+            const imagem = document.createElement("img");
+
+            imagem.src = e.logoUrl;
+            imagem.alt = "Logo " + e.nome;
+            imagem.className = "logo-equipe";
+
+            imagem.onerror = () => imagem.remove();
+
+            nomeContainer.appendChild(imagem);
+
+        }
+
+        const nome = document.createElement("span");
+        nome.textContent = e.nome;
+
+        nomeContainer.appendChild(nome);
+        celulaEquipe.appendChild(nomeContainer);
+        linha.appendChild(celulaEquipe);
+
+
+        adicionarCelula(e.jogos);
+        adicionarCelula(e.vitorias);
+        adicionarCelula(e.derrotas);
+        adicionarCelula(`${e.mapasV}-${e.mapasD}`);
+        adicionarCelula(`${e.roundsF}-${e.roundsS}`);
+        adicionarCelula(e.saldo);
+        adicionarCelula(e.pontos);
+
+        corpo.appendChild(linha);
+
+    });
+
+    status.textContent = "Classificação atualizada em tempo real";
+
+}
+
+
+// EQUIPES DO FIREBASE
+
+onSnapshot(
+    collection(db, "equipes"),
+
+    snapshot => {
+
+        equipes = [];
+
+        snapshot.forEach(documento => {
+
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        equipesCarregadas = true;
+
+        calcularClassificacao();
+
+    },
+
+    erro => {
+
+        console.error("Erro ao carregar equipes:", erro);
+
+        status.textContent = "Erro ao carregar equipes.";
+
+    }
+);
+
+
+// PARTIDAS DO FIREBASE
+
+onSnapshot(
+    collection(db, "partidas"),
+
+    snapshot => {
+
+        partidas = [];
+
+        snapshot.forEach(documento => {
+
+            partidas.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        partidasCarregadas = true;
+
+        calcularClassificacao();
+
+    },
+
+    erro => {
+
+        console.error("Erro ao carregar partidas:", erro);
+
+        status.textContent = "Erro ao carregar partidas.";
+
+    }
+);
 
 </script>
 
