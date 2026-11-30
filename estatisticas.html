@@ -1,369 +1,506 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Estatísticas VCC</title>
 
-
 <style>
-
-body{
-
-font-family:Arial,sans-serif;
-background:#f1f1f1;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-background:white;
-padding:20px;
-border-radius:10px;
-max-width:700px;
-margin:auto;
-
+body {
+    background: #f1f1f1;
+    padding: 20px;
+    margin: 0;
 }
 
-
-input,select,button{
-
-width:100%;
-padding:12px;
-margin-top:10px;
-border-radius:5px;
-border:1px solid #ccc;
-
+.container {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 700px;
+    margin: auto;
 }
 
-
-button{
-
-background:#0066ff;
-color:white;
-border:none;
-
+input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
 }
 
-
-.jogador{
-
-background:#eee;
-padding:15px;
-margin-top:15px;
-border-radius:8px;
-
+button {
+    background: #0066ff;
+    color: white;
+    border: none;
+    cursor: pointer;
 }
 
-
-.excluir{
-
-background:red;
-
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
+.registro {
+    background: #eee;
+    padding: 15px;
+    margin-top: 12px;
+    border-radius: 8px;
+}
 
+#status {
+    color: #2563eb;
+    font-size: 14px;
+}
+
+.mvp-opcao {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0 18px;
+}
+
+.mvp-opcao input {
+    width: auto;
+    margin: 0;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h2>📊 Estatísticas VCC</h2>
 
-
+<p id="status">Verificando acesso...</p>
 
 <label>Jogador</label>
-
-<select id="jogador">
-
+<select id="jogador" disabled>
+    <option value="">Carregando jogadores...</option>
 </select>
 
-
-
 <label>Abates</label>
+<input id="abates" type="number" min="0" value="0">
 
-<input id="abates" type="number" placeholder="Quantidade de abates">
+<label>Mortes</label>
+<input id="mortes" type="number" min="0" value="0">
 
+<label>Assistências</label>
+<input id="assistencias" type="number" min="0" value="0">
 
+<label>Resultado da partida</label>
+<select id="resultado">
+    <option value="vitoria">Vitória</option>
+    <option value="derrota">Derrota</option>
+    <option value="nao_contabilizar">Não contabilizar vitória/derrota</option>
+</select>
 
-<label>Vitórias</label>
+<label class="mvp-opcao">
+    <input type="checkbox" id="foiMVP">
+    ⭐ Este jogador foi o MVP da partida
+</label>
 
-<input id="vitorias" type="number" placeholder="Quantidade de vitórias">
-
-
-
-<label>Mapas jogados</label>
-
-<input id="mapas" type="number" placeholder="Quantidade de mapas">
-
-
-
-<button onclick="salvarEstatistica()">
-
-Salvar Estatística
-
+<button id="btnSalvar" disabled>
+Salvar desempenho
 </button>
 
-<button onclick="limparEstatisticas()">🗑️ Limpar Estatísticas</button>
-
-<h3>Desempenho dos jogadores</h3>
-
+<h3>📋 Últimos registros</h3>
 
 <div id="lista">
+Carregando registros...
+</div>
 
 </div>
 
+<script type="module">
 
-</div>
+import { auth, db } from "./firebase.js";
 
-<script>
+import {
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-
-let jogadores =
-JSON.parse(localStorage.getItem("jogadores")) || [];
-
-
-let estatisticas =
-JSON.parse(localStorage.getItem("estatisticas")) || [];
-
-
-
-// Carregar jogadores
-
-function carregarJogadores(){
+import {
+    collection,
+    onSnapshot,
+    doc,
+    runTransaction
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 
-let select =
-document.getElementById("jogador");
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
+
+const jogadorSelect = document.getElementById("jogador");
+const abatesInput = document.getElementById("abates");
+const mortesInput = document.getElementById("mortes");
+const assistenciasInput = document.getElementById("assistencias");
+const resultadoSelect = document.getElementById("resultado");
+const foiMVPInput = document.getElementById("foiMVP");
+const btnSalvar = document.getElementById("btnSalvar");
+const status = document.getElementById("status");
+const lista = document.getElementById("lista");
+
+let jogadores = [];
+let registros = [];
+
+let acessoAutorizado = false;
+let jogadoresCarregados = false;
+let registrosCarregados = false;
 
 
-select.innerHTML="";
+// VERIFICAR ADMINISTRADOR
 
+onAuthStateChanged(auth, usuario => {
 
-jogadores.forEach(j=>{
+    if (!usuario) {
 
+        document.body.style.visibility = "visible";
+        status.textContent = "Entre novamente pelo painel administrativo.";
+        return;
 
-select.innerHTML += `
+    }
 
-<option value="${j.nome}">
+    if (usuario.uid !== ADMIN_UID) {
 
-${j.nome}
+        document.body.style.visibility = "visible";
+        status.textContent = "Esta conta não tem permissão de administrador.";
+        return;
 
-</option>
+    }
 
-`;
+    acessoAutorizado = true;
 
-});
+    document.body.style.visibility = "visible";
 
+    status.textContent = "Conectado ao Firebase.";
 
-}
-
-
-
-
-// Salvar estatística
-
-function salvarEstatistica(){
-
-
-let nome =
-document.getElementById("jogador").value;
-
-
-let abates =
-Number(document.getElementById("abates").value);
-
-
-let vitorias =
-Number(document.getElementById("vitorias").value);
-
-
-let mapas =
-Number(document.getElementById("mapas").value);
-
-
-
-let jogador =
-estatisticas.find(j=>j.nome === nome);
-
-
-
-if(jogador){
-
-
-jogador.abates += abates;
-
-jogador.vitorias += vitorias;
-
-jogador.mapas += mapas;
-
-
-}else{
-
-
-estatisticas.push({
-
-nome:nome,
-
-abates:abates,
-
-vitorias:vitorias,
-
-mapas:mapas
+    carregarDados();
 
 });
 
 
+// CARREGAR DADOS
+
+function carregarDados() {
+
+    onSnapshot(
+        collection(db, "jogadores"),
+
+        snapshot => {
+
+            jogadores = [];
+
+            snapshot.forEach(documento => {
+
+                jogadores.push({
+                    id: documento.id,
+                    ...documento.data()
+                });
+
+            });
+
+            jogadoresCarregados = true;
+
+            mostrarJogadores();
+            atualizarBotao();
+
+        },
+
+        erro => {
+
+            console.error(erro);
+            status.textContent = "Erro ao carregar jogadores.";
+
+        }
+    );
+
+
+    onSnapshot(
+        collection(db, "estatisticas"),
+
+        snapshot => {
+
+            registros = [];
+
+            snapshot.forEach(documento => {
+
+                registros.push({
+                    id: documento.id,
+                    ...documento.data()
+                });
+
+            });
+
+            registros.sort((a, b) =>
+                (b.criadoEm || 0) - (a.criadoEm || 0)
+            );
+
+            registrosCarregados = true;
+
+            mostrarRegistros();
+
+        },
+
+        erro => {
+
+            console.error(erro);
+            lista.textContent = "Erro ao carregar registros.";
+
+        }
+    );
+
 }
 
 
+// MOSTRAR JOGADORES
 
-localStorage.setItem(
+function mostrarJogadores() {
 
-"estatisticas",
+    jogadorSelect.innerHTML = "";
 
-JSON.stringify(estatisticas)
+    const inicial = document.createElement("option");
 
-);
+    inicial.value = "";
+    inicial.textContent = jogadores.length
+        ? "Selecione um jogador"
+        : "Nenhum jogador cadastrado";
 
+    jogadorSelect.appendChild(inicial);
 
+    jogadores
+        .sort((a, b) => (a.nome || "").localeCompare(b.nome || ""))
+        .forEach(j => {
 
-mostrarEstatisticas();
+            const opcao = document.createElement("option");
 
+            opcao.value = j.id;
+            opcao.textContent =
+                (j.nome || "Sem nome") +
+                " - " +
+                (j.nick || "Sem nick") +
+                " (" +
+                (j.equipe || "Sem equipe") +
+                ")";
+
+            jogadorSelect.appendChild(opcao);
+
+        });
 
 }
 
 
+// LIBERAR BOTÃO
+
+function atualizarBotao() {
+
+    btnSalvar.disabled =
+        !acessoAutorizado ||
+        !jogadoresCarregados ||
+        jogadores.length === 0;
+
+}
 
 
-// Mostrar desempenho
+// SALVAR DESEMPENHO
 
-function mostrarEstatisticas(){
+btnSalvar.addEventListener("click", async () => {
 
+    if (!acessoAutorizado) {
+        alert("Acesso administrativo necessário.");
+        return;
+    }
 
-let lista =
-document.getElementById("lista");
+    const jogadorId = jogadorSelect.value;
 
+    if (!jogadorId) {
+        alert("Selecione um jogador.");
+        return;
+    }
 
-lista.innerHTML="";
+    const abates = Number(abatesInput.value);
+    const mortes = Number(mortesInput.value);
+    const assistencias = Number(assistenciasInput.value);
 
+    if (
+        !Number.isInteger(abates) ||
+        !Number.isInteger(mortes) ||
+        !Number.isInteger(assistencias) ||
+        abates < 0 ||
+        mortes < 0 ||
+        assistencias < 0
+    ) {
 
+        alert("Informe números inteiros iguais ou maiores que zero.");
+        return;
 
-estatisticas.sort((a,b)=>{
+    }
 
+    const jogador = jogadores.find(j => j.id === jogadorId);
 
-return b.abates - a.abates;
+    if (!jogador) {
+        alert("Jogador não encontrado.");
+        return;
+    }
 
+    const resultado = resultadoSelect.value;
+    const foiMVP = foiMVPInput.checked;
+
+    const jogadorRef = doc(db, "jogadores", jogadorId);
+    const registroRef = doc(collection(db, "estatisticas"));
+
+    btnSalvar.disabled = true;
+    status.textContent = "Salvando desempenho...";
+
+    try {
+
+        await runTransaction(db, async transaction => {
+
+            const jogadorSnapshot = await transaction.get(jogadorRef);
+
+            if (!jogadorSnapshot.exists()) {
+                throw new Error("O jogador não existe mais no Firebase.");
+            }
+
+            const dados = jogadorSnapshot.data();
+
+            const atual = campo =>
+                Number(dados[campo]) || 0;
+
+            const atualizacoes = {
+
+                kills: atual("kills") + abates,
+                mortes: atual("mortes") + mortes,
+                assistencias: atual("assistencias") + assistencias,
+                partidas: atual("partidas") + 1,
+                mvps: atual("mvps") + (foiMVP ? 1 : 0)
+
+            };
+
+            if (resultado === "vitoria") {
+                atualizacoes.vitorias = atual("vitorias") + 1;
+            }
+
+            if (resultado === "derrota") {
+                atualizacoes.derrotas = atual("derrotas") + 1;
+            }
+
+            transaction.update(jogadorRef, atualizacoes);
+
+            transaction.set(registroRef, {
+
+                jogadorId: jogadorId,
+                nome: dados.nome || "",
+                nick: dados.nick || "",
+                equipe: dados.equipe || "",
+
+                abates: abates,
+                mortes: mortes,
+                assistencias: assistencias,
+
+                mvp: foiMVP,
+                resultado: resultado,
+
+                criadoEm: Date.now()
+
+            });
+
+        });
+
+        abatesInput.value = 0;
+        mortesInput.value = 0;
+        assistenciasInput.value = 0;
+
+        resultadoSelect.value = "vitoria";
+        foiMVPInput.checked = false;
+        jogadorSelect.value = "";
+
+        status.textContent = "Desempenho salvo e sincronizado com sucesso!";
+
+    } catch (erro) {
+
+        console.error(erro);
+
+        status.textContent = "Erro ao salvar desempenho.";
+
+        alert("Não foi possível salvar. Verifique o Firebase.");
+
+    } finally {
+
+        atualizarBotao();
+
+    }
 
 });
 
 
+// MOSTRAR REGISTROS
 
-estatisticas.forEach((j,index)=>{
+function mostrarRegistros() {
 
+    lista.innerHTML = "";
 
-let desempenho = 0;
+    if (!registrosCarregados) {
+        lista.textContent = "Carregando registros...";
+        return;
+    }
 
+    if (registros.length === 0) {
+        lista.textContent = "Nenhum desempenho registrado ainda.";
+        return;
+    }
 
-if(j.mapas > 0){
+    registros.slice(0, 15).forEach(registro => {
 
-desempenho =
-Math.round((j.vitorias / j.mapas) * 100);
+        const card = document.createElement("div");
+        card.className = "registro";
 
-}
+        const nome = document.createElement("strong");
+        nome.textContent = "👤 " + (registro.nome || "Jogador");
 
+        const equipe = document.createElement("p");
+        equipe.textContent = "🏆 Equipe: " + (registro.equipe || "Não informada");
 
+        const dados = document.createElement("p");
+        dados.textContent =
+            "🎯 Abates: " + (registro.abates || 0) +
+            " | ☠️ Mortes: " + (registro.mortes || 0) +
+            " | 🤝 Assistências: " + (registro.assistencias || 0);
 
-lista.innerHTML += `
+        const resultado = document.createElement("p");
 
+        resultado.textContent =
+            registro.resultado === "vitoria"
+                ? "🏆 Vitória"
+                : registro.resultado === "derrota"
+                    ? "❌ Derrota"
+                    : "Partida registrada sem vitória/derrota";
 
-<div class="jogador">
+        const mvp = document.createElement("p");
 
+        mvp.textContent = registro.mvp
+            ? "⭐ MVP da partida"
+            : "Sem MVP";
 
-<strong>
+        card.appendChild(nome);
+        card.appendChild(equipe);
+        card.appendChild(dados);
+        card.appendChild(resultado);
+        card.appendChild(mvp);
 
-${index+1}º 👤 ${j.nome}
+        lista.appendChild(card);
 
-</strong>
-
-
-<br>
-
-
-🎯 Abates:
-${j.abates}
-
-
-<br>
-
-
-🏆 Vitórias:
-${j.vitorias}
-
-
-<br>
-
-
-🗺️ Mapas:
-${j.mapas}
-
-
-<br>
-
-
-📈 Desempenho:
-${desempenho}%
-
-
-</div>
-
-
-`;
-
-
-});
-
+    });
 
 }
-
-function limparEstatisticas(){
-
-let confirmar = confirm("Deseja apagar todas as estatísticas?");
-
-if(confirmar){
-
-localStorage.removeItem("estatisticas");
-
-location.reload();
-
-}
-
-}
-
-
-carregarJogadores();
-
-mostrarEstatisticas();
-
-
-
-
-</script>
 
 </script>
 
 </body>
-
 </html>

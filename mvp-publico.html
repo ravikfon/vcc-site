@@ -1,204 +1,200 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Ranking MVP VCC</title>
 
-
 <style>
-
-body{
-
-font-family:Arial,sans-serif;
-background:#111827;
-color:white;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
-
+body {
+    margin: 0;
+    background: #111827;
+    color: white;
+    padding: 20px;
 }
 
-
-h1{
-
-text-align:center;
-color:#facc15;
-
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-
-.mvp{
-
-background:#374151;
-padding:20px;
-margin-top:15px;
-border-radius:10px;
-text-align:center;
-
+h1 {
+    text-align: center;
+    color: #facc15;
 }
 
-
-.posicao{
-
-font-size:22px;
-font-weight:bold;
-
+.mvp {
+    background: #374151;
+    padding: 20px;
+    margin-top: 15px;
+    border-radius: 10px;
+    text-align: center;
 }
 
-
-.voltar{
-
-display:block;
-margin-top:25px;
-text-align:center;
-background:#2563eb;
-padding:12px;
-border-radius:8px;
-color:white;
-text-decoration:none;
-
+.posicao {
+    font-size: 22px;
+    font-weight: bold;
 }
 
+.equipe {
+    color: #93c5fd;
+    margin-top: 8px;
+}
 
+.info {
+    text-align: center;
+    padding: 20px;
+    color: #d1d5db;
+}
+
+.voltar {
+    display: block;
+    margin-top: 25px;
+    text-align: center;
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h1>⭐ Ranking MVP VCC</h1>
 
-
-<div id="ranking">
-
-Carregando ranking...
-
+<div id="ranking" class="info">
+    Carregando ranking...
 </div>
-
 
 <a class="voltar" href="index.html">
-
-⬅ Voltar ao início
-
+    ⬅ Voltar ao início
 </a>
 
-
 </div>
 
-<script>
+<script type="module">
 
+import { db } from "./firebase.js";
 
-let rankingMVP =
-JSON.parse(localStorage.getItem("rankingMVP")) || [];
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const lista = document.getElementById("ranking");
 
-let lista =
-document.getElementById("ranking");
-
-
-
-if(rankingMVP.length === 0){
-
-
-lista.innerHTML = `
-
-<p>
-
-⭐ Nenhum MVP registrado ainda.
-
-</p>
-
-`;
-
-
-}else{
-
-
-lista.innerHTML = "";
-
-
-
-rankingMVP.sort((a,b)=>{
-
-
-return b.mvp - a.mvp;
-
-
-});
-
-
-
-rankingMVP.forEach((j,index)=>{
-
-
-lista.innerHTML += `
-
-
-<div class="mvp">
-
-
-<div class="posicao">
-
-
-${index+1}º 🏆 ${j.nome}
-
-
-</div>
-
-
-<br>
-
-
-⭐ MVPs:
-
-${j.mvp}
-
-
-<br><br>
-
-
-🎯 Abates:
-
-${j.abates}
-
-
-
-</div>
-
-
-`;
-
-
-});
-
-
+function escapar(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[caractere]);
 }
 
+onSnapshot(collection(db, "jogadores"), snapshot => {
 
+    let jogadores = [];
 
-</script>
+    snapshot.forEach(documento => {
+
+        const dados = documento.data();
+
+        jogadores.push({
+            nome: dados.nome || dados.nick || "Jogador",
+            nick: dados.nick || "",
+            equipe: dados.equipe || "Sem equipe",
+            mvps: Number(dados.mvps) || 0,
+            kills: Number(dados.kills) || 0
+        });
+
+    });
+
+    jogadores = jogadores.filter(j => j.mvps > 0);
+
+    jogadores.sort((a, b) => {
+
+        if (b.mvps !== a.mvps) {
+            return b.mvps - a.mvps;
+        }
+
+        return b.kills - a.kills;
+
+    });
+
+    if (jogadores.length === 0) {
+
+        lista.innerHTML = `
+            <p class="info">
+                ⭐ Nenhum MVP registrado ainda.
+            </p>
+        `;
+
+        return;
+    }
+
+    lista.innerHTML = "";
+
+    jogadores.forEach((j, index) => {
+
+        lista.innerHTML += `
+
+        <div class="mvp">
+
+            <div class="posicao">
+                ${index + 1}º 🏆 ${escapar(j.nome)}
+            </div>
+
+            <div class="equipe">
+                🛡️ ${escapar(j.equipe)}
+            </div>
+
+            <br>
+
+            ⭐ MVPs: <strong>${j.mvps}</strong>
+
+            <br><br>
+
+            🎯 Abates: <strong>${j.kills}</strong>
+
+            ${j.nick ? `
+                <br><br>
+                🎮 Nick: ${escapar(j.nick)}
+            ` : ""}
+
+        </div>
+
+        `;
+
+    });
+
+}, erro => {
+
+    console.error("Erro ao carregar ranking:", erro);
+
+    lista.innerHTML = `
+        <p class="info">
+            Não foi possível carregar o ranking MVP.
+        </p>
+    `;
+
+});
 
 </script>
 
 </body>
-
 </html>

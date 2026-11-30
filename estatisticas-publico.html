@@ -1,233 +1,209 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Estatísticas VCC</title>
 
-
 <style>
-
-body{
-
-font-family:Arial,sans-serif;
-background:#111827;
-color:white;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
-
+body {
+    margin: 0;
+    background: #111827;
+    color: white;
+    padding: 20px;
 }
 
-
-h1{
-
-text-align:center;
-color:#60a5fa;
-
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-
-.player{
-
-background:#374151;
-padding:20px;
-margin-top:15px;
-border-radius:10px;
-
+h1 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-
-.nome{
-
-font-size:22px;
-font-weight:bold;
-
+.player {
+    background: #374151;
+    padding: 20px;
+    margin-top: 15px;
+    border-radius: 10px;
 }
 
-
-.voltar{
-
-display:block;
-margin-top:25px;
-text-align:center;
-background:#2563eb;
-padding:12px;
-border-radius:8px;
-color:white;
-text-decoration:none;
-
+.nome {
+    font-size: 22px;
+    font-weight: bold;
 }
 
+.info-equipe {
+    color: #93c5fd;
+    margin-top: 7px;
+}
 
+.voltar {
+    display: block;
+    margin-top: 25px;
+    text-align: center;
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+}
+
+.vazio {
+    text-align: center;
+    padding: 20px;
+    color: #d1d5db;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h1>📊 Estatísticas VCC</h1>
 
-
 <div id="lista">
-
-Carregando estatísticas...
-
+    <p class="vazio">Carregando estatísticas...</p>
 </div>
-
 
 <a class="voltar" href="index.html">
-
-⬅ Voltar ao início
-
+    ⬅ Voltar ao início
 </a>
 
-
 </div>
 
-<script>
+<script type="module">
 
+import { db } from "./firebase.js";
 
-let estatisticas =
-JSON.parse(localStorage.getItem("estatisticas")) || [];
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const lista = document.getElementById("lista");
 
-let lista =
-document.getElementById("lista");
-
-
-
-if(estatisticas.length === 0){
-
-
-lista.innerHTML = `
-
-<p>
-
-📊 Nenhuma estatística registrada.
-
-</p>
-
-`;
-
-
-}else{
-
-
-lista.innerHTML="";
-
-
-
-// ordenar por desempenho de abates
-
-estatisticas.sort((a,b)=>{
-
-
-return b.abates - a.abates;
-
-
-});
-
-
-
-estatisticas.forEach((jogador,index)=>{
-
-
-let desempenho = 0;
-
-
-if(jogador.mapas > 0){
-
-desempenho = Math.round(
-
-(jogador.vitorias / jogador.mapas) * 100
-
-);
-
+function escapar(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[caractere]);
 }
 
+onSnapshot(collection(db, "jogadores"), (snapshot) => {
 
+    let jogadores = [];
 
-lista.innerHTML += `
+    snapshot.forEach(documento => {
+        jogadores.push({
+            id: documento.id,
+            ...documento.data()
+        });
+    });
 
+    if (jogadores.length === 0) {
+        lista.innerHTML = `
+            <p class="vazio">
+                📊 Nenhuma estatística registrada.
+            </p>
+        `;
+        return;
+    }
 
-<div class="player">
+    jogadores.sort((a, b) =>
+        (Number(b.kills) || 0) - (Number(a.kills) || 0)
+    );
 
+    lista.innerHTML = "";
 
-<div class="nome">
+    jogadores.forEach((jogador, index) => {
 
-${index+1}º 👤 ${jogador.nome}
+        const abates = Number(jogador.kills) || 0;
+        const vitorias = Number(jogador.vitorias) || 0;
+        const derrotas = Number(jogador.derrotas) || 0;
+        const partidas = Number(jogador.partidas) || 0;
+        const mortes = Number(jogador.mortes) || 0;
+        const assistencias = Number(jogador.assistencias) || 0;
 
-</div>
+        const jogosComResultado = vitorias + derrotas;
 
+        const desempenho = jogosComResultado > 0
+            ? Math.round((vitorias / jogosComResultado) * 100)
+            : 0;
 
-<br>
+        lista.innerHTML += `
 
+        <div class="player">
 
-🎯 Abates:
+            <div class="nome">
+                ${index + 1}º 👤 ${escapar(jogador.nome || jogador.nick || "Jogador")}
+            </div>
 
-${jogador.abates}
+            <div class="info-equipe">
+                🛡️ ${escapar(jogador.equipe || "Sem equipe")}
+            </div>
 
+            <br>
 
-<br><br>
+            🎯 Abates: <strong>${abates}</strong>
 
+            <br><br>
 
-🏆 Vitórias:
+            💀 Mortes: <strong>${mortes}</strong>
 
-${jogador.vitorias}
+            <br><br>
 
+            🤝 Assistências: <strong>${assistencias}</strong>
 
-<br><br>
+            <br><br>
 
+            🏆 Vitórias: <strong>${vitorias}</strong>
 
-🗺️ Mapas jogados:
+            <br><br>
 
-${jogador.mapas}
+            ❌ Derrotas: <strong>${derrotas}</strong>
 
+            <br><br>
 
-<br><br>
+            🗺️ Mapas jogados: <strong>${partidas}</strong>
 
+            <br><br>
 
-📈 Desempenho:
+            📈 Aproveitamento: <strong>${desempenho}%</strong>
 
-${desempenho}%
+        </div>
 
+        `;
+    });
 
-</div>
+}, (erro) => {
 
+    console.error("Erro ao carregar estatísticas:", erro);
 
-`;
-
+    lista.innerHTML = `
+        <p class="vazio">
+            Não foi possível carregar as estatísticas.
+        </p>
+    `;
 
 });
-
-
-}
-
-
-
-</script>
 
 </script>
 
 </body>
-
 </html>

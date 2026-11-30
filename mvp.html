@@ -1,336 +1,239 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Ranking MVP VCC</title>
 
-
 <style>
-
-body{
-
-font-family:Arial,sans-serif;
-background:#f1f1f1;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-background:white;
-padding:20px;
-border-radius:10px;
-max-width:700px;
-margin:auto;
-
+body {
+    margin: 0;
+    background: #111827;
+    color: white;
+    padding: 20px;
 }
 
-
-input,select,button{
-
-width:100%;
-padding:12px;
-margin-top:10px;
-border-radius:5px;
-border:1px solid #ccc;
-
+.container {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 800px;
+    margin: auto;
 }
 
-
-button{
-
-background:#0066ff;
-color:white;
-border:none;
-
+h2 {
+    text-align: center;
+    color: #facc15;
 }
 
-
-.jogador{
-
-background:#eee;
-padding:15px;
-margin-top:15px;
-border-radius:8px;
-
+.jogador {
+    background: #374151;
+    padding: 18px;
+    margin-top: 15px;
+    border-radius: 8px;
 }
 
-
-.excluir{
-
-background:red;
-
+.nome {
+    font-size: 20px;
+    font-weight: bold;
 }
 
+.equipe {
+    color: #93c5fd;
+    margin-top: 7px;
+}
 
+.voltar {
+    display: block;
+    background: #2563eb;
+    color: white;
+    text-align: center;
+    text-decoration: none;
+    padding: 12px;
+    margin-top: 25px;
+    border-radius: 8px;
+}
+
+.info {
+    text-align: center;
+    color: #d1d5db;
+    padding: 20px;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h2>⭐ Ranking MVP VCC</h2>
 
+<p class="info">
+Ranking atualizado automaticamente pelo Firebase.
+</p>
 
+<div id="lista" class="info">
+Carregando ranking...
+</div>
 
-<label>Jogador</label>
-
-<select id="jogador">
-
-</select>
-
-
-
-<label>Quantidade de MVPs</label>
-
-<input id="mvp" type="number" placeholder="Ex: 3">
-
-
-
-<label>Abates</label>
-
-<input id="abates" type="number" placeholder="Ex: 85">
-
-
-
-<button onclick="salvarMVP()">
-
-Adicionar Estatística
-
-</button>
-
-<button onclick="limparMVP()">🗑️ Limpar Ranking MVP</button>
-
-
-
-<h3>Ranking Atual</h3>
-
-
-<div id="lista">
+<a class="voltar" href="index.html">
+⬅ Voltar ao início
+</a>
 
 </div>
 
+<script type="module">
 
-</div>
+import { auth, db } from "./firebase.js";
 
-<script>
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-let jogadores =
-JSON.parse(localStorage.getItem("jogadores")) || [];
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
 
+const lista = document.getElementById("lista");
 
-let rankingMVP =
-JSON.parse(localStorage.getItem("rankingMVP")) || [];
+let pararRanking = null;
 
-
-
-// Carregar jogadores no campo
-
-function carregarJogadores(){
-
-let select = document.getElementById("jogador");
-
-select.innerHTML = "";
-
-if(jogadores.length === 0){
-
-select.innerHTML = `
-<option>
-Nenhum jogador cadastrado
-</option>
-`;
-
-return;
-
+function escapar(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[caractere]);
 }
 
+onAuthStateChanged(auth, async usuario => {
 
-jogadores.forEach(j=>{
+    if (!usuario || usuario.uid !== ADMIN_UID) {
 
-select.innerHTML += `
+        if (pararRanking) {
+            pararRanking();
+            pararRanking = null;
+        }
 
-<option value="${j.nome}">
-${j.nome} - ${j.nick}
-</option>
+        lista.innerHTML = `
+            <p class="info">
+                Acesso permitido somente ao administrador.
+            </p>
+        `;
 
-`;
+        if (usuario) {
+            await signOut(auth);
+        }
+
+        return;
+    }
+
+    if (pararRanking) {
+        pararRanking();
+    }
+
+    pararRanking = onSnapshot(collection(db, "jogadores"), snapshot => {
+
+        let jogadores = [];
+
+        snapshot.forEach(documento => {
+
+            const dados = documento.data();
+
+            jogadores.push({
+                id: documento.id,
+                nome: dados.nome || dados.nick || "Jogador",
+                nick: dados.nick || "",
+                equipe: dados.equipe || "Sem equipe",
+                mvps: Number(dados.mvps) || 0,
+                kills: Number(dados.kills) || 0
+            });
+
+        });
+
+        jogadores = jogadores.filter(j => j.mvps > 0);
+
+        jogadores.sort((a, b) => {
+            if (b.mvps !== a.mvps) {
+                return b.mvps - a.mvps;
+            }
+
+            return b.kills - a.kills;
+        });
+
+        if (jogadores.length === 0) {
+
+            lista.innerHTML = `
+                <p class="info">
+                    ⭐ Nenhum MVP registrado ainda.
+                </p>
+            `;
+
+            return;
+        }
+
+        lista.innerHTML = "";
+
+        jogadores.forEach((jogador, index) => {
+
+            lista.innerHTML += `
+
+            <div class="jogador">
+
+                <div class="nome">
+                    ${index + 1}º 🏆 ${escapar(jogador.nome)}
+                </div>
+
+                <div class="equipe">
+                    🛡️ ${escapar(jogador.equipe)}
+                </div>
+
+                <br>
+
+                ⭐ MVPs: <strong>${jogador.mvps}</strong>
+
+                <br><br>
+
+                🎯 Abates: <strong>${jogador.kills}</strong>
+
+                ${jogador.nick ? `
+                    <br><br>
+                    🎮 Nick: ${escapar(jogador.nick)}
+                ` : ""}
+
+            </div>
+
+            `;
+
+        });
+
+    }, erro => {
+
+        console.error("Erro ao carregar ranking:", erro);
+
+        lista.innerHTML = `
+            <p class="info">
+                Não foi possível carregar o ranking MVP.
+            </p>
+        `;
+
+    });
 
 });
-
-
-}
-
-
-
-
-// Salvar estatística
-
-function salvarMVP(){
-
-
-let jogador =
-document.getElementById("jogador").value;
-
-
-let mvp =
-Number(document.getElementById("mvp").value);
-
-
-let abates =
-Number(document.getElementById("abates").value);
-
-
-
-if(!jogador){
-
-alert("Selecione um jogador");
-
-return;
-
-}
-
-
-
-let existente =
-rankingMVP.find(j=>j.nome === jogador);
-
-
-
-if(existente){
-
-
-existente.mvp += mvp;
-
-existente.abates += abates;
-
-
-}else{
-
-
-rankingMVP.push({
-
-nome:jogador,
-
-mvp:mvp,
-
-abates:abates
-
-});
-
-
-}
-
-
-
-localStorage.setItem(
-
-"rankingMVP",
-
-JSON.stringify(rankingMVP)
-
-);
-
-
-
-mostrarRanking();
-
-
-}
-
-
-
-// Mostrar ranking
-
-function mostrarRanking(){
-
-
-let lista =
-document.getElementById("lista");
-
-
-lista.innerHTML="";
-
-
-
-rankingMVP.sort((a,b)=>{
-
-
-return b.mvp - a.mvp;
-
-
-});
-
-
-
-rankingMVP.forEach((j,index)=>{
-
-
-lista.innerHTML += `
-
-<div class="jogador">
-
-<strong>
-
-${index+1}º 🏆 ${j.nome}
-
-</strong>
-
-<br>
-
-⭐ MVPs: ${j.mvp}
-
-<br>
-
-🎯 Abates: ${j.abates}
-
-</div>
-
-`;
-
-});
-
-
-}
-
-function limparMVP(){
-
-let confirmar = confirm("Deseja apagar todo o Ranking MVP?");
-
-if(confirmar){
-
-localStorage.removeItem("rankingMVP");
-
-rankingMVP = [];
-
-mostrarRanking();
-
-alert("Ranking MVP apagado com sucesso.");
-
-}
-
-}
-
-
-carregarJogadores();
-
-mostrarRanking();
-
-
 
 </script>
 
 </body>
-
 </html>
