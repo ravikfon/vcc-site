@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -34,6 +35,7 @@ color:white;
 border:none;
 cursor:pointer;
 }
+button:disabled{opacity:.5;cursor:not-allowed}
 .editar{background:#009900}
 .excluir{background:red}
 .equipe{
@@ -42,6 +44,13 @@ padding:12px;
 margin-top:10px;
 border-radius:5px;
 overflow-wrap:anywhere;
+}
+.logo-equipe{
+width:90px;
+height:90px;
+object-fit:contain;
+display:block;
+margin:5px auto 12px;
 }
 #status{font-size:14px;color:#555}
 </style>
@@ -55,6 +64,7 @@ overflow-wrap:anywhere;
 <input id="capitao" placeholder="Nome do capitão">
 <input id="regiao" placeholder="Região">
 <input id="contato" placeholder="Contato">
+<input id="logoUrl" placeholder="URL da logo (PNG ou JPG)">
 
 <button id="btnSalvar" onclick="salvarEquipe()">Salvar Equipe</button>
 
@@ -65,14 +75,14 @@ overflow-wrap:anywhere;
 </div>
 
 <script type="module">
-import { auth, db } from "./firebase.js";  
-  
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-  
+import { auth, db } from "./firebase.js";
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
 import {
 collection,
 addDoc,
-getDocs,
 updateDoc,
 deleteDoc,
 doc,
@@ -81,7 +91,6 @@ onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
-
 const colecao = collection(db,"equipes");
 
 let equipes = [];
@@ -97,6 +106,7 @@ document.getElementById("nome").value="";
 document.getElementById("capitao").value="";
 document.getElementById("regiao").value="";
 document.getElementById("contato").value="";
+document.getElementById("logoUrl").value="";
 editando=null;
 botao.textContent="Salvar Equipe";
 }
@@ -112,6 +122,15 @@ return;
 equipes.forEach(e=>{
 const card=document.createElement("div");
 card.className="equipe";
+
+if(e.logoUrl){
+const imagem=document.createElement("img");
+imagem.className="logo-equipe";
+imagem.src=e.logoUrl;
+imagem.alt="Logo "+(e.nome || "equipe");
+imagem.onerror=()=>imagem.remove();
+card.appendChild(imagem);
+}
 
 const nome=document.createElement("strong");
 nome.textContent=e.nome || "";
@@ -150,11 +169,17 @@ const equipe={
 nome:document.getElementById("nome").value.trim(),
 capitao:document.getElementById("capitao").value.trim(),
 regiao:document.getElementById("regiao").value.trim(),
-contato:document.getElementById("contato").value.trim()
+contato:document.getElementById("contato").value.trim(),
+logoUrl:document.getElementById("logoUrl").value.trim()
 };
 
 if(!equipe.nome){
 alert("Informe o nome da equipe.");
+return;
+}
+
+if(equipe.logoUrl && !/^https?:\/\//i.test(equipe.logoUrl)){
+alert("Informe um endereço válido para a logo.");
 return;
 }
 
@@ -180,7 +205,7 @@ status.textContent="Equipe salva com sucesso!";
 console.error(erro);
 alert("Não foi possível salvar. Verifique sua conexão e as regras do Firebase.");
 }finally{
-botao.disabled=false;
+botao.disabled=!usuarioAutorizado;
 }
 };
 
@@ -194,6 +219,7 @@ document.getElementById("nome").value=equipe.nome || "";
 document.getElementById("capitao").value=equipe.capitao || "";
 document.getElementById("regiao").value=equipe.regiao || "";
 document.getElementById("contato").value=equipe.contato || "";
+document.getElementById("logoUrl").value=equipe.logoUrl || "";
 
 editando=id;
 botao.textContent="Atualizar Equipe";
@@ -233,6 +259,7 @@ id:d.id,
 }));
 
 mostrarEquipes();
+
 if(usuarioAutorizado){
 status.textContent="Equipes sincronizadas com o Firebase.";
 }
@@ -243,3 +270,4 @@ status.textContent="Erro ao carregar equipes do Firebase.";
 </script>
 </body>
 </html>
+
