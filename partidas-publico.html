@@ -1,242 +1,416 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Partidas VCC</title>
 
 <style>
-
-body{
-font-family:Arial,sans-serif;
-background:#111827;
-color:white;
-padding:20px;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:20px;
-border-radius:15px;
+body {
+    margin: 0;
+    background: #111827;
+    color: white;
+    padding: 20px;
 }
 
-
-h1{
-text-align:center;
-color:#60a5fa;
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 15px;
 }
 
-
-.partida{
-background:#374151;
-padding:20px;
-margin-top:15px;
-border-radius:10px;
-text-align:center;
+h1 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-
-.times{
-font-size:20px;
-font-weight:bold;
+.partida {
+    background: #374151;
+    padding: 20px;
+    margin-top: 15px;
+    border-radius: 10px;
+    text-align: center;
 }
 
-
-.finalizada{
-color:#22c55e;
+.times {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin: 20px 0;
 }
 
-
-.aguardando{
-color:#facc15;
+.equipe {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 90px;
+    max-width: 40%;
+    font-size: 17px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
 }
 
-
-.voltar{
-display:block;
-margin-top:20px;
-text-align:center;
-background:#2563eb;
-padding:12px;
-border-radius:8px;
-color:white;
-text-decoration:none;
+.logo-equipe {
+    width: 65px;
+    height: 65px;
+    object-fit: contain;
+    border-radius: 8px;
 }
 
+.confronto {
+    font-size: 20px;
+    font-weight: bold;
+    color: #60a5fa;
+}
 
+.finalizada {
+    color: #22c55e;
+    line-height: 1.8;
+}
+
+.aguardando {
+    color: #facc15;
+    margin-top: 15px;
+}
+
+.data-hora {
+    line-height: 1.8;
+    color: #d1d5db;
+}
+
+.voltar {
+    display: block;
+    margin-top: 20px;
+    text-align: center;
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+}
+
+#status {
+    text-align: center;
+    color: #93c5fd;
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 15px;
+    }
+
+    .partida {
+        padding: 15px 10px;
+    }
+
+    .logo-equipe {
+        width: 55px;
+        height: 55px;
+    }
+}
 </style>
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h1>🎮 Partidas VCC</h1>
 
+<p id="status">Carregando partidas...</p>
 
-<div id="listaPartidas">
-
-Carregando partidas...
-
-</div>
-
+<div id="listaPartidas"></div>
 
 <a class="voltar" href="index.html">
-
 ⬅ Voltar ao início
-
 </a>
 
-
 </div>
 
+<script type="module">
 
+import { db } from "./firebase.js";
 
-<script>
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-let partidas =
-JSON.parse(localStorage.getItem("partidas")) || [];
+const lista = document.getElementById("listaPartidas");
+const status = document.getElementById("status");
 
+let partidas = [];
+let equipes = [];
 
-let lista =
-document.getElementById("listaPartidas");
+let partidasCarregadas = false;
+let equipesCarregadas = false;
 
 
+// CRIAR ELEMENTO DE TEXTO
 
-if(partidas.length === 0){
+function criarTexto(tag, texto, classe = "") {
 
-lista.innerHTML = `
-<p>🎮 Nenhuma partida cadastrada.</p>
-`;
+    const elemento = document.createElement(tag);
 
-}else{
+    elemento.textContent = texto;
 
+    if (classe) {
+        elemento.className = classe;
+    }
 
-lista.innerHTML = "";
+    return elemento;
+}
 
 
-partidas.forEach((p,index)=>{
+// CRIAR EQUIPE COM LOGO
 
+function criarEquipe(nome) {
 
-lista.innerHTML += `
+    const container = document.createElement("div");
+    container.className = "equipe";
 
+    const equipe = equipes.find(e => e.nome === nome);
 
-<div class="partida">
+    if (equipe && equipe.logoUrl) {
 
+        const imagem = document.createElement("img");
 
-<h3>
+        imagem.src = equipe.logoUrl;
+        imagem.alt = "Logo " + nome;
+        imagem.className = "logo-equipe";
 
-🔥 Série MD3 #${index + 1}
+        imagem.onerror = () => {
+            imagem.remove();
+        };
 
-</h3>
+        container.appendChild(imagem);
 
+    }
 
-<div class="times">
+    const nomeEquipe = criarTexto("span", nome || "Equipe");
 
-${p.time1}
+    container.appendChild(nomeEquipe);
 
-🆚
+    return container;
+}
 
-${p.time2}
 
-</div>
+// MOSTRAR PARTIDAS
 
+function mostrarPartidas() {
 
-<br>
+    if (!partidasCarregadas || !equipesCarregadas) {
+        return;
+    }
 
+    lista.innerHTML = "";
 
-📅 ${p.data || "Data não definida"}
+    if (partidas.length === 0) {
 
-<br>
+        lista.appendChild(
+            criarTexto("p", "🎮 Nenhuma partida cadastrada.")
+        );
 
-⏰ ${p.hora || "Horário não definido"}
+        status.textContent = "Partidas atualizadas";
 
+        return;
+    }
 
+    const ordenadas = [...partidas].sort((a, b) => {
 
-${p.finalizada ? `
+        const dataA = (a.data || "") + (a.hora || "");
+        const dataB = (b.data || "") + (b.hora || "");
 
+        return dataA.localeCompare(dataB);
 
-<div class="finalizada">
+    });
 
+    ordenadas.forEach((partida, index) => {
 
-<br>
+        const card = document.createElement("div");
 
-🏆 Série Finalizada
+        card.className = "partida";
 
+        card.appendChild(
+            criarTexto("h3", `🔥 Série MD3 #${index + 1}`)
+        );
 
-<br><br>
+        // CONFRONTO COM LOGOS
 
+        const times = document.createElement("div");
+        times.className = "times";
 
-Placar:
+        times.appendChild(criarEquipe(partida.time1));
 
-<br>
+        times.appendChild(
+            criarTexto("div", "🆚", "confronto")
+        );
 
-${p.time1} ${p.mapas1} x ${p.mapas2} ${p.time2}
+        times.appendChild(criarEquipe(partida.time2));
 
+        card.appendChild(times);
 
-<br><br>
+        // DATA E HORÁRIO
 
+        const dataHora = document.createElement("div");
+        dataHora.className = "data-hora";
 
-🎯 Rounds:
+        dataHora.appendChild(
+            criarTexto(
+                "div",
+                "📅 " + (partida.data || "Data não definida")
+            )
+        );
 
-<br>
+        dataHora.appendChild(
+            criarTexto(
+                "div",
+                "⏰ " + (partida.hora || "Horário não definido")
+            )
+        );
 
-${p.rounds1} x ${p.rounds2}
+        card.appendChild(dataHora);
 
+        // RESULTADO
 
-<br><br>
+        if (partida.finalizada) {
 
+            const resultado = document.createElement("div");
+            resultado.className = "finalizada";
 
-👑 Vencedor:
+            resultado.appendChild(
+                criarTexto("h3", "🏆 Série Finalizada")
+            );
 
-<br>
+            resultado.appendChild(
+                criarTexto(
+                    "p",
+                    `Placar: ${partida.time1} ${partida.mapas1} x ${partida.mapas2} ${partida.time2}`
+                )
+            );
 
-${p.vencedor}
+            resultado.appendChild(
+                criarTexto(
+                    "p",
+                    `🎯 Rounds: ${partida.rounds1} x ${partida.rounds2}`
+                )
+            );
 
+            resultado.appendChild(
+                criarTexto(
+                    "p",
+                    `👑 Vencedor: ${partida.vencedor || "Não informado"}`
+                )
+            );
 
-</div>
+            card.appendChild(resultado);
 
+        } else {
 
-` : `
+            card.appendChild(
+                criarTexto(
+                    "div",
+                    "⏳ Aguardando resultado",
+                    "aguardando"
+                )
+            );
 
+        }
 
-<div class="aguardando">
+        lista.appendChild(card);
 
-<br>
+    });
 
-⏳ Aguardando resultado
-
-</div>
-
-
-`}
-
-
-</div>
-
-
-`;
-
-
-});
-
+    status.textContent = "Partidas atualizadas em tempo real";
 
 }
 
 
+// BUSCAR EQUIPES E LOGOS NO FIREBASE
+
+onSnapshot(
+    collection(db, "equipes"),
+
+    snapshot => {
+
+        equipes = [];
+
+        snapshot.forEach(documento => {
+
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        equipesCarregadas = true;
+
+        mostrarPartidas();
+
+    },
+
+    erro => {
+
+        console.error("Erro ao carregar equipes:", erro);
+
+        status.textContent = "Erro ao carregar as logos das equipes.";
+
+    }
+);
+
+
+// BUSCAR PARTIDAS NO FIREBASE
+
+onSnapshot(
+    collection(db, "partidas"),
+
+    snapshot => {
+
+        partidas = [];
+
+        snapshot.forEach(documento => {
+
+            partidas.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        partidasCarregadas = true;
+
+        mostrarPartidas();
+
+    },
+
+    erro => {
+
+        console.error("Erro ao carregar partidas:", erro);
+
+        status.textContent = "Erro ao carregar as partidas.";
+
+    }
+);
+
 </script>
 
-
 </body>
-
 </html>
