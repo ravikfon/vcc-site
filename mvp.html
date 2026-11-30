@@ -1,10 +1,12 @@
 
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ranking MVP VCC</title>
+
+<title>Administração MVP VCC</title>
 
 <style>
 * {
@@ -14,65 +16,156 @@
 
 body {
     margin: 0;
-    background: #111827;
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at top, #382b12 0%, transparent 42%),
+        linear-gradient(135deg, #050b18, #0b1630 55%, #050b18);
     color: white;
     padding: 20px;
 }
 
 .container {
-    background: #1f2937;
-    padding: 20px;
-    border-radius: 10px;
-    max-width: 800px;
+    background: rgba(10, 22, 43, 0.94);
+    padding: 25px;
+    border-radius: 18px;
+    max-width: 900px;
     margin: auto;
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    box-shadow: 0 0 25px rgba(0, 140, 255, 0.12);
 }
 
 h2 {
     text-align: center;
     color: #facc15;
+    text-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+    margin-bottom: 25px;
 }
 
 .jogador {
-    background: #374151;
-    padding: 18px;
-    margin-top: 15px;
-    border-radius: 8px;
+    background: linear-gradient(145deg, #101f3a, #142b4b);
+    padding: 20px;
+    margin-top: 16px;
+    border-radius: 13px;
+    border: 1px solid rgba(0, 195, 255, 0.25);
+    box-shadow: 0 0 12px rgba(0, 140, 255, 0.08);
+    transition: 0.25s;
+}
+
+.jogador:hover {
+    border-color: #00d9ff;
+    box-shadow: 0 0 18px rgba(0, 217, 255, 0.15);
+    transform: translateY(-2px);
 }
 
 .nome {
     font-size: 20px;
     font-weight: bold;
+    color: white;
+    overflow-wrap: anywhere;
 }
 
 .equipe {
-    color: #93c5fd;
-    margin-top: 7px;
+    color: #00d9ff;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.dados {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+.stat {
+    flex: 1;
+    min-width: 110px;
+    text-align: center;
+    padding: 13px;
+    background: rgba(3, 12, 27, 0.65);
+    border: 1px solid rgba(0, 195, 255, 0.18);
+    border-radius: 9px;
+}
+
+.stat span {
+    display: block;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.stat strong {
+    font-size: 22px;
+    color: #ffffff;
+}
+
+.stat.mvp-total strong {
+    color: #facc15;
+}
+
+.stat.abates strong {
+    color: #00d9ff;
 }
 
 .voltar {
     display: block;
-    background: #2563eb;
+    background: linear-gradient(90deg, #0066ff, #00bfff);
     color: white;
     text-align: center;
     text-decoration: none;
-    padding: 12px;
-    margin-top: 25px;
-    border-radius: 8px;
+    padding: 14px;
+    margin-top: 28px;
+    border-radius: 10px;
+    font-weight: bold;
+    box-shadow: 0 0 15px rgba(0, 140, 255, 0.3);
+    transition: 0.2s;
+}
+
+.voltar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 22px rgba(0, 195, 255, 0.5);
 }
 
 .info {
     text-align: center;
-    color: #d1d5db;
+    color: #94a3b8;
     padding: 20px;
 }
+
+@media(max-width: 500px) {
+    body {
+        padding: 12px;
+    }
+
+    .container {
+        padding: 15px;
+    }
+
+    h2 {
+        font-size: 22px;
+    }
+
+    .jogador {
+        padding: 15px;
+    }
+
+    .nome {
+        font-size: 18px;
+    }
+
+    .stat {
+        min-width: 100px;
+    }
+}
 </style>
+
 </head>
 
 <body>
 
 <div class="container">
 
-<h2>⭐ Ranking MVP VCC</h2>
+<h2>⭐ ADMINISTRAÇÃO MVP VCC</h2>
 
 <p class="info">
 Ranking atualizado automaticamente pelo Firebase.
@@ -83,7 +176,7 @@ Carregando ranking...
 </div>
 
 <a class="voltar" href="index.html">
-⬅ Voltar ao início
+⬅ VOLTAR AO INÍCIO
 </a>
 
 </div>
@@ -109,6 +202,7 @@ const lista = document.getElementById("lista");
 let pararRanking = null;
 
 function escapar(valor) {
+
     return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
         "&": "&amp;",
         "<": "&lt;",
@@ -116,6 +210,7 @@ function escapar(valor) {
         '"': "&quot;",
         "'": "&#039;"
     })[caractere]);
+
 }
 
 onAuthStateChanged(auth, async usuario => {
@@ -166,11 +261,13 @@ onAuthStateChanged(auth, async usuario => {
         jogadores = jogadores.filter(j => j.mvps > 0);
 
         jogadores.sort((a, b) => {
+
             if (b.mvps !== a.mvps) {
                 return b.mvps - a.mvps;
             }
 
             return b.kills - a.kills;
+
         });
 
         if (jogadores.length === 0) {
@@ -188,29 +285,40 @@ onAuthStateChanged(auth, async usuario => {
 
         jogadores.forEach((jogador, index) => {
 
+            const medalha = index === 0 ? "🥇" :
+                            index === 1 ? "🥈" :
+                            index === 2 ? "🥉" : "🏆";
+
             lista.innerHTML += `
 
             <div class="jogador">
 
                 <div class="nome">
-                    ${index + 1}º 🏆 ${escapar(jogador.nome)}
+                    ${index + 1}º ${medalha} ${escapar(jogador.nome)}
                 </div>
 
                 <div class="equipe">
                     🛡️ ${escapar(jogador.equipe)}
                 </div>
 
-                <br>
+                <div class="dados">
 
-                ⭐ MVPs: <strong>${jogador.mvps}</strong>
+                    <div class="stat mvp-total">
+                        <span>⭐ MVPs</span>
+                        <strong>${jogador.mvps}</strong>
+                    </div>
 
-                <br><br>
+                    <div class="stat abates">
+                        <span>🎯 Abates</span>
+                        <strong>${jogador.kills}</strong>
+                    </div>
 
-                🎯 Abates: <strong>${jogador.kills}</strong>
+                </div>
 
                 ${jogador.nick ? `
-                    <br><br>
-                    🎮 Nick: ${escapar(jogador.nick)}
+                    <p class="info">
+                        🎮 Nick: ${escapar(jogador.nick)}
+                    </p>
                 ` : ""}
 
             </div>

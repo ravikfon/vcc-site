@@ -1,574 +1,4 @@
 
-<!DOCTYPE html>
-<html lang="pt-BR">
-
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Playoffs VCC</title>
-
-<style>
-* {
-    box-sizing: border-box;
-    font-family: Arial, sans-serif;
-}
-
-body {
-    margin: 0;
-    padding: 20px;
-    background: #111827;
-    color: white;
-}
-
-.container {
-    max-width: 900px;
-    margin: auto;
-    background: #1f2937;
-    padding: 25px;
-    border-radius: 15px;
-}
-
-h1 {
-    text-align: center;
-    color: #60a5fa;
-}
-
-.fase {
-    background: #374151;
-    padding: 20px;
-    margin-top: 20px;
-    border-radius: 12px;
-    text-align: center;
-}
-
-.titulo {
-    font-size: 20px;
-    color: #93c5fd;
-    margin-bottom: 20px;
-}
-
-.confronto {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-.equipe-confronto {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-}
-
-.logo-playoff {
-    width: 85px;
-    height: 85px;
-    object-fit: contain;
-    border-radius: 10px;
-}
-
-.time {
-    font-size: 18px;
-    font-weight: bold;
-    overflow-wrap: anywhere;
-}
-
-.vs {
-    font-size: 18px;
-    color: #93c5fd;
-    font-weight: bold;
-}
-
-.placar {
-    font-size: 30px;
-    font-weight: bold;
-    color: #facc15;
-    margin: 15px 0;
-}
-
-.vencedor {
-    color: #4ade80;
-    font-weight: bold;
-    margin-top: 12px;
-}
-
-.aguardando {
-    color: #9ca3af;
-    margin-top: 12px;
-}
-
-.detalhes {
-    background: #1f2937;
-    padding: 12px;
-    border-radius: 8px;
-    margin-top: 15px;
-    color: #d1d5db;
-    font-size: 14px;
-}
-
-.detalhes p {
-    margin: 8px 0;
-}
-
-.voltar {
-    display: block;
-    text-align: center;
-    margin-top: 25px;
-    background: #2563eb;
-    padding: 12px;
-    border-radius: 8px;
-    color: white;
-    text-decoration: none;
-}
-
-.campeao {
-    background: #f59e0b;
-    color: #111;
-}
-
-.campeao .titulo {
-    color: #111;
-}
-
-.campeao .time {
-    font-size: 25px;
-}
-
-.logo-campeao {
-    width: 110px;
-    height: 110px;
-    object-fit: contain;
-    display: block;
-    margin: 10px auto;
-}
-
-@media(max-width: 500px) {
-    .container {
-        padding: 15px;
-    }
-
-    .fase {
-        padding: 15px 10px;
-    }
-
-    .logo-playoff {
-        width: 65px;
-        height: 65px;
-    }
-
-    .time {
-        font-size: 15px;
-    }
-
-    .vs {
-        font-size: 15px;
-    }
-}
-</style>
-
-</head>
-
-<body>
-
-<div class="container">
-
-<h1>🌳 Playoffs VCC</h1>
-
-<div id="chave">
-Carregando playoffs...
-</div>
-
-<a class="voltar" href="index.html">
-⬅ Voltar ao início
-</a>
-
-</div>
-
-<script type="module">
-
-import { db } from "./firebase.js";
-
-import {
-doc,
-collection,
-onSnapshot
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-const chave = document.getElementById("chave");
-
-const documentoPlayoffs = doc(db, "playoffs", "principal");
-
-let playoffs = {};
-let equipes = [];
-let playoffsCarregados = false;
-let equipesCarregadas = false;
-
-
-// ESCAPAR TEXTO
-
-function escapar(valor) {
-
-    return String(valor ?? "")
-        .replace(/[&<>"']/g, caractere => {
-
-            const entidades = {
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#039;"
-            };
-
-            return entidades[caractere];
-
-        });
-
-}
-
-
-// LOCALIZAR EQUIPE PELO NOME
-
-function buscarEquipe(nome) {
-
-    return equipes.find(equipe =>
-        String(equipe.nome || "").trim().toLowerCase() ===
-        String(nome || "").trim().toLowerCase()
-    );
-
-}
-
-
-// MOSTRAR EQUIPE COM LOGO
-
-function mostrarEquipe(nome, classeExtra = "") {
-
-    const equipe = buscarEquipe(nome);
-
-    const logo = equipe?.logoUrl || "";
-
-    let imagemHTML = "";
-
-    if (logo && /^https?:\/\//i.test(logo)) {
-
-        imagemHTML = `
-            <img
-                class="logo-playoff ${classeExtra}"
-                src="${escapar(logo)}"
-                alt="Logo ${escapar(nome)}"
-                onerror="this.style.display='none'"
-            >
-        `;
-
-    }
-
-    return `
-        <div class="equipe-confronto">
-
-            ${imagemHTML}
-
-            <div class="time">
-                ${escapar(nome || "Aguardando")}
-            </div>
-
-        </div>
-    `;
-
-}
-
-
-// RESULTADOS DOS MAPAS
-
-function mostrarResultadosMapas(confronto) {
-
-    if (
-        !Array.isArray(confronto.resultadosMapas) ||
-        confronto.resultadosMapas.length === 0
-    ) {
-        return "";
-    }
-
-    let html = `
-        <div class="detalhes">
-            <strong>📊 Resultados dos mapas</strong>
-    `;
-
-    confronto.resultadosMapas.forEach(resultado => {
-
-        html += `
-            <p>
-                Mapa ${Number(resultado.mapa)}:
-                ${escapar(resultado.rounds1)}
-                x
-                ${escapar(resultado.rounds2)}
-                <br>
-                🏆 ${escapar(resultado.vencedor)}
-            </p>
-        `;
-
-    });
-
-    html += "</div>";
-
-    return html;
-
-}
-
-
-// MOSTRAR FASE
-
-function mostrarFase(titulo, confronto) {
-
-    confronto = confronto || {};
-
-    const time1 = confronto.time1 || "Aguardando";
-    const time2 = confronto.time2 || "Aguardando";
-
-    const vencedor = confronto.vencedor || "";
-
-    const temResultado =
-        vencedor &&
-        Number.isFinite(Number(confronto.mapas1)) &&
-        Number.isFinite(Number(confronto.mapas2));
-
-    let resultadoHTML = "";
-
-    if (temResultado) {
-
-        resultadoHTML = `
-
-            <div class="placar">
-                ${Number(confronto.mapas1)}
-                x
-                ${Number(confronto.mapas2)}
-            </div>
-
-            <div class="vencedor">
-                🏆 Vencedor: ${escapar(vencedor)}
-            </div>
-
-            ${mostrarResultadosMapas(confronto)}
-
-        `;
-
-    } else if (vencedor) {
-
-        resultadoHTML = `
-
-            <div class="vencedor">
-                🏆 Vencedor: ${escapar(vencedor)}
-            </div>
-
-        `;
-
-    } else {
-
-        resultadoHTML = `
-            <div class="aguardando">
-                Aguardando resultado
-            </div>
-        `;
-
-    }
-
-    return `
-
-        <div class="fase">
-
-            <div class="titulo">
-                ${titulo}
-            </div>
-
-            <div class="confronto">
-
-                ${mostrarEquipe(time1)}
-
-                <div class="vs">VS</div>
-
-                ${mostrarEquipe(time2)}
-
-            </div>
-
-            ${resultadoHTML}
-
-        </div>
-
-    `;
-
-}
-
-
-// MOSTRAR CAMPEÃO
-
-function mostrarCampeao(final) {
-
-    if (!final?.vencedor) return "";
-
-    const equipe = buscarEquipe(final.vencedor);
-
-    let logoHTML = "";
-
-    if (equipe?.logoUrl && /^https?:\/\//i.test(equipe.logoUrl)) {
-
-        logoHTML = `
-            <img
-                class="logo-campeao"
-                src="${escapar(equipe.logoUrl)}"
-                alt="Logo do campeão"
-                onerror="this.style.display='none'"
-            >
-        `;
-
-    }
-
-    return `
-
-        <div class="fase campeao">
-
-            <div class="titulo">
-                🏆 CAMPEÃO VCC
-            </div>
-
-            ${logoHTML}
-
-            <div class="time">
-                ${escapar(final.vencedor)}
-            </div>
-
-            <div class="placar">
-                ${Number(final.mapas1 ?? 0)}
-                x
-                ${Number(final.mapas2 ?? 0)}
-            </div>
-
-        </div>
-
-    `;
-
-}
-
-
-// ATUALIZAR TELA
-
-function atualizarTela() {
-
-    if (!playoffsCarregados || !equipesCarregadas) {
-        return;
-    }
-
-    if (!playoffs.playoff1) {
-
-        chave.innerHTML = `
-            <p>Nenhum playoff gerado ainda.</p>
-        `;
-
-        return;
-
-    }
-
-    chave.innerHTML =
-
-        mostrarFase(
-            "🔥 Playoff 1",
-            playoffs.playoff1
-        )
-
-        +
-
-        mostrarFase(
-            "🔥 Playoff 2",
-            playoffs.playoff2
-        )
-
-        +
-
-        mostrarFase(
-            "🔥 Playoff 3",
-            playoffs.playoff3
-        )
-
-        +
-
-        mostrarFase(
-            "⚔️ Semifinal",
-            playoffs.semi
-        )
-
-        +
-
-        mostrarFase(
-            "🏆 Final MD5",
-            playoffs.final
-        )
-
-        +
-
-        mostrarCampeao(playoffs.final);
-
-}
-
-
-// MONITORAR PLAYOFFS
-
-onSnapshot(documentoPlayoffs, snapshot => {
-
-    playoffsCarregados = true;
-
-    if (snapshot.exists()) {
-
-        playoffs = snapshot.data();
-
-    } else {
-
-        playoffs = {};
-
-    }
-
-    atualizarTela();
-
-}, erro => {
-
-    console.error("Erro ao carregar playoffs:", erro);
-
-    chave.innerHTML = `
-        <p>Não foi possível carregar os playoffs.</p>
-    `;
-
-});
-
-
-// MONITORAR EQUIPES E LOGOS
-
-onSnapshot(collection(db, "equipes"), snapshot => {
-
-    equipes = snapshot.docs.map(documento => ({
-
-        id: documento.id,
-        ...documento.data()
-
-    }));
-
-    equipesCarregadas = true;
-
-    atualizarTela();
-
-}, erro => {
-
-    console.error("Erro ao carregar equipes:", erro);
-
-    chave.innerHTML = `
-        <p>Erro ao carregar as logos das equipes.</p>
-    `;
-
-});
-
-</script>
-
-</body>
-</html>
 
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -588,35 +18,56 @@ onSnapshot(collection(db, "equipes"), snapshot => {
 body {
     margin: 0;
     padding: 20px;
-    background: #111827;
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at top, #102b55 0%, transparent 45%),
+        linear-gradient(135deg, #050b18, #0b1630 55%, #050b18);
     color: white;
 }
 
 .container {
-    max-width: 900px;
+    max-width: 950px;
     margin: auto;
-    background: #1f2937;
     padding: 25px;
-    border-radius: 15px;
+    background: rgba(10, 22, 43, 0.94);
+    border: 1px solid rgba(0, 195, 255, 0.35);
+    border-radius: 18px;
+    box-shadow:
+        0 0 25px rgba(0, 140, 255, 0.15),
+        inset 0 0 20px rgba(0, 140, 255, 0.04);
 }
 
 h1 {
     text-align: center;
-    color: #60a5fa;
+    color: #00d9ff;
+    text-shadow: 0 0 12px rgba(0, 217, 255, 0.7);
+    margin-bottom: 30px;
 }
 
 .fase {
-    background: #374151;
-    padding: 20px;
-    margin-top: 20px;
-    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, #101f3a, #142b4b);
+    padding: 22px;
+    margin-top: 22px;
+    border-radius: 15px;
+    border: 1px solid rgba(0, 195, 255, 0.35);
     text-align: center;
+    box-shadow: 0 0 15px rgba(0, 140, 255, 0.10);
+    transition: 0.25s;
+}
+
+.fase:hover {
+    border-color: #00d9ff;
+    box-shadow: 0 0 20px rgba(0, 217, 255, 0.18);
 }
 
 .titulo {
     font-size: 20px;
-    color: #93c5fd;
-    margin-bottom: 20px;
+    font-weight: bold;
+    color: #00d9ff;
+    margin-bottom: 22px;
+    text-shadow: 0 0 8px rgba(0, 217, 255, 0.35);
 }
 
 .confronto {
@@ -632,81 +83,107 @@ h1 {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 .logo-playoff {
     width: 85px;
     height: 85px;
     object-fit: contain;
-    border-radius: 10px;
+    border-radius: 12px;
+    padding: 5px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(0, 217, 255, 0.3);
+    filter: drop-shadow(0 0 8px rgba(0, 195, 255, 0.2));
 }
 
 .time {
     font-size: 18px;
     font-weight: bold;
     overflow-wrap: anywhere;
+    color: #ffffff;
 }
 
 .vs {
     font-size: 18px;
-    color: #93c5fd;
+    color: #00d9ff;
     font-weight: bold;
+    text-shadow: 0 0 10px rgba(0, 217, 255, 0.6);
 }
 
 .placar {
-    font-size: 30px;
+    font-size: 32px;
     font-weight: bold;
     color: #facc15;
-    margin: 15px 0;
+    margin: 20px 0 10px;
+    text-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
 }
 
 .vencedor {
     color: #4ade80;
     font-weight: bold;
-    margin-top: 12px;
+    margin-top: 14px;
+    text-shadow: 0 0 8px rgba(74, 222, 128, 0.25);
 }
 
 .aguardando {
-    color: #9ca3af;
-    margin-top: 12px;
-}
-
-.detalhes {
-    background: #1f2937;
-    padding: 12px;
-    border-radius: 8px;
-    margin-top: 15px;
-    color: #d1d5db;
+    color: #94a3b8;
+    margin-top: 18px;
     font-size: 14px;
 }
 
+.detalhes {
+    background: rgba(3, 12, 27, 0.65);
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 18px;
+    color: #dbeafe;
+    font-size: 14px;
+    border: 1px solid rgba(0, 195, 255, 0.2);
+}
+
+.detalhes strong {
+    color: #00d9ff;
+}
+
 .detalhes p {
-    margin: 8px 0;
+    margin: 12px 0;
+    line-height: 1.6;
 }
 
 .voltar {
     display: block;
     text-align: center;
-    margin-top: 25px;
-    background: #2563eb;
-    padding: 12px;
-    border-radius: 8px;
+    margin-top: 28px;
+    background: linear-gradient(90deg, #0066ff, #00bfff);
+    padding: 14px;
+    border-radius: 10px;
     color: white;
     text-decoration: none;
+    font-weight: bold;
+    box-shadow: 0 0 15px rgba(0, 140, 255, 0.3);
+    transition: 0.2s;
+}
+
+.voltar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 22px rgba(0, 195, 255, 0.5);
 }
 
 .campeao {
-    background: #f59e0b;
-    color: #111;
+    background: linear-gradient(135deg, #713f12, #b45309, #854d0e);
+    border: 1px solid #facc15;
+    box-shadow: 0 0 25px rgba(250, 204, 21, 0.25);
 }
 
 .campeao .titulo {
-    color: #111;
+    color: #fff4b0;
+    text-shadow: 0 0 10px rgba(250, 204, 21, 0.5);
 }
 
 .campeao .time {
     font-size: 25px;
+    color: white;
 }
 
 .logo-campeao {
@@ -714,16 +191,33 @@ h1 {
     height: 110px;
     object-fit: contain;
     display: block;
-    margin: 10px auto;
+    margin: 12px auto;
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.4));
+}
+
+.campeao .placar {
+    color: #fff4b0;
 }
 
 @media(max-width: 500px) {
+    body {
+        padding: 12px;
+    }
+
     .container {
         padding: 15px;
     }
 
+    h1 {
+        font-size: 23px;
+    }
+
     .fase {
-        padding: 15px 10px;
+        padding: 17px 10px;
+    }
+
+    .titulo {
+        font-size: 18px;
     }
 
     .logo-playoff {
@@ -732,11 +226,19 @@ h1 {
     }
 
     .time {
-        font-size: 15px;
+        font-size: 14px;
     }
 
     .vs {
-        font-size: 15px;
+        font-size: 14px;
+    }
+
+    .placar {
+        font-size: 28px;
+    }
+
+    .campeao .time {
+        font-size: 21px;
     }
 }
 </style>
@@ -747,14 +249,14 @@ h1 {
 
 <div class="container">
 
-<h1>🌳 Playoffs VCC</h1>
+<h1>🏆 PLAYOFFS VCC</h1>
 
 <div id="chave">
 Carregando playoffs...
 </div>
 
 <a class="voltar" href="index.html">
-⬅ Voltar ao início
+⬅ VOLTAR AO INÍCIO
 </a>
 
 </div>
