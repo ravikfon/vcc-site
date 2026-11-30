@@ -1,13 +1,15 @@
 
-
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>Playoffs VCC</title>
 
 <style>
+
 * {
     box-sizing: border-box;
     font-family: Arial, sans-serif;
@@ -65,12 +67,42 @@ button:disabled {
 .time {
     font-size: 18px;
     font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.confronto {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.equipe-confronto {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.logo-playoff {
+    width: 75px;
+    height: 75px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.vs {
+    font-size: 18px;
+    color: #93c5fd;
+    font-weight: bold;
 }
 
 .fase {
     color: #93c5fd;
     font-size: 20px;
-    margin-bottom: 10px;
+    margin-bottom: 15px;
 }
 
 .final {
@@ -82,6 +114,14 @@ button:disabled {
     color: #111;
     font-size: 22px;
     font-weight: bold;
+}
+
+.logo-campeao {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    display: block;
+    margin: 10px auto;
 }
 
 .aguardando {
@@ -110,11 +150,41 @@ button:disabled {
     color: #d1d5db;
 }
 
+.detalhes p {
+    margin: 8px 0;
+}
+
 #status {
     text-align: center;
     color: #93c5fd;
     margin: 15px 0;
 }
+
+@media(max-width: 500px) {
+
+    .container {
+        padding: 15px;
+    }
+
+    .jogo {
+        padding: 15px 10px;
+    }
+
+    .logo-playoff {
+        width: 60px;
+        height: 60px;
+    }
+
+    .time {
+        font-size: 15px;
+    }
+
+    .vs {
+        font-size: 15px;
+    }
+
+}
+
 </style>
 </head>
 
@@ -173,6 +243,27 @@ let equipesCarregadas = false;
 let partidasCarregadas = false;
 let sistemaIniciado = false;
 let acessoAutorizado = false;
+
+
+// ESCAPAR HTML
+
+function escaparHTML(valor) {
+
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => {
+
+        const entidades = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entidades[caractere];
+
+    });
+
+}
 
 
 // VERIFICAR LOGIN
@@ -236,24 +327,24 @@ function observarEquipes() {
 
     onSnapshot(collection(db, "equipes"), snapshot => {
 
-        equipes = [];
+        equipes = snapshot.docs.map(documento => ({
 
-        snapshot.forEach(documento => {
+            id: documento.id,
+            ...documento.data()
 
-            equipes.push({
-                id: documento.id,
-                ...documento.data()
-            });
-
-        });
+        }));
 
         equipesCarregadas = true;
 
         liberarGeracao();
 
+        // Atualiza as logos quando as equipes carregarem
+        mostrar();
+
     }, erro => {
 
-        console.error(erro);
+        console.error("Erro ao carregar equipes:", erro);
+
         status.textContent = "Erro ao carregar equipes.";
 
     });
@@ -267,16 +358,12 @@ function observarPartidas() {
 
     onSnapshot(collection(db, "partidas"), snapshot => {
 
-        partidas = [];
+        partidas = snapshot.docs.map(documento => ({
 
-        snapshot.forEach(documento => {
+            id: documento.id,
+            ...documento.data()
 
-            partidas.push({
-                id: documento.id,
-                ...documento.data()
-            });
-
-        });
+        }));
 
         partidasCarregadas = true;
 
@@ -284,7 +371,8 @@ function observarPartidas() {
 
     }, erro => {
 
-        console.error(erro);
+        console.error("Erro ao carregar partidas:", erro);
+
         status.textContent = "Erro ao carregar partidas.";
 
     });
@@ -315,7 +403,8 @@ function observarPlayoffs() {
 
     }, erro => {
 
-        console.error(erro);
+        console.error("Erro ao carregar playoffs:", erro);
+
         status.textContent = "Erro ao carregar os playoffs.";
 
     });
@@ -333,6 +422,62 @@ function liberarGeracao() {
 
     btnGerar.disabled = false;
     btnLimpar.disabled = false;
+
+}
+
+
+// BUSCAR EQUIPE
+
+function buscarEquipe(nome) {
+
+    return equipes.find(equipe =>
+
+        String(equipe.nome || "").trim().toLowerCase() ===
+        String(nome || "").trim().toLowerCase()
+
+    );
+
+}
+
+
+// MOSTRAR EQUIPE COM LOGO
+
+function mostrarEquipe(nome) {
+
+    const equipe = buscarEquipe(nome);
+
+    const logo = equipe?.logoUrl || "";
+
+    let imagemHTML = "";
+
+    if (logo && /^https?:\/\//i.test(logo)) {
+
+        imagemHTML = `
+
+            <img
+                class="logo-playoff"
+                src="${escaparHTML(logo)}"
+                alt="Logo ${escaparHTML(nome)}"
+                onerror="this.style.display='none'"
+            >
+
+        `;
+
+    }
+
+    return `
+
+        <div class="equipe-confronto">
+
+            ${imagemHTML}
+
+            <div class="time">
+                ${escaparHTML(nome || "Aguardando")}
+            </div>
+
+        </div>
+
+    `;
 
 }
 
@@ -535,43 +680,28 @@ function abrirSerie(fase) {
 }
 
 
-// ESCAPAR TEXTO HTML
-
-function escaparHTML(valor) {
-
-    return String(valor ?? "").replace(/[&<>"']/g, caractere => {
-
-        const entidades = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return entidades[caractere];
-
-    });
-
-}
-
-
 // MOSTRAR DETALHES DOS MAPAS
 
 function mostrarResultadosMapas(confronto) {
 
-    if (!Array.isArray(confronto.resultadosMapas) ||
-        confronto.resultadosMapas.length === 0) {
+    if (
+        !Array.isArray(confronto.resultadosMapas) ||
+        confronto.resultadosMapas.length === 0
+    ) {
 
         return "";
 
     }
 
-    let html = "<div class='detalhes'><strong>Resultados dos mapas</strong>";
+    let html = `
+        <div class="detalhes">
+            <strong>Resultados dos mapas</strong>
+    `;
 
     confronto.resultadosMapas.forEach(resultado => {
 
         html += `
+
             <p>
                 Mapa ${Number(resultado.mapa)}:
                 ${escaparHTML(resultado.rounds1)}
@@ -579,6 +709,7 @@ function mostrarResultadosMapas(confronto) {
                 ${escaparHTML(resultado.rounds2)}
                 — ${escaparHTML(resultado.vencedor)}
             </p>
+
         `;
 
     });
@@ -602,6 +733,7 @@ function mostrar() {
             "<p class='aguardando'>Nenhuma chave de playoffs foi gerada.</p>";
 
         return;
+
     }
 
     const fases = [
@@ -641,13 +773,10 @@ function mostrar() {
         const nome1 = confronto.time1 || "Aguardando";
         const nome2 = confronto.time2 || "Aguardando";
 
-        const time1 = escaparHTML(nome1);
-        const time2 = escaparHTML(nome2);
-
         const vencedor = escaparHTML(confronto.vencedor || "");
 
         const temResultado =
-            confronto.vencedor &&
+            !!confronto.vencedor &&
             Number.isFinite(Number(confronto.mapas1)) &&
             Number.isFinite(Number(confronto.mapas2));
 
@@ -656,6 +785,7 @@ function mostrar() {
         if (temResultado) {
 
             resultadoHTML = `
+
                 <div class="placar">
                     ${Number(confronto.mapas1)}
                     x
@@ -667,25 +797,31 @@ function mostrar() {
                 </p>
 
                 ${mostrarResultadosMapas(confronto)}
+
             `;
 
         } else if (vencedor) {
 
             resultadoHTML = `
+
                 <p class="vencedor">
                     🏆 Vencedor: ${vencedor}
                 </p>
+
                 <p class="aguardando">
                     Placar de mapas não disponível.
                 </p>
+
             `;
 
         } else {
 
             resultadoHTML = `
+
                 <p class="aguardando">
                     Aguardando resultado
                 </p>
+
             `;
 
         }
@@ -696,12 +832,18 @@ function mostrar() {
 
             <div class="${classe}">
 
-                <div class="fase">${fase.nome}</div>
+                <div class="fase">
+                    ${fase.nome}
+                </div>
 
-                <div class="time">
-                    ${time1}
-                    🆚
-                    ${time2}
+                <div class="confronto">
+
+                    ${mostrarEquipe(nome1)}
+
+                    <div class="vs">VS</div>
+
+                    ${mostrarEquipe(nome2)}
+
                 </div>
 
                 ${resultadoHTML}
@@ -720,18 +862,48 @@ function mostrar() {
     });
 
 
+    // EVENTOS DOS BOTÕES
+
     fases.forEach(fase => {
 
         const botao = document.getElementById("abrir-" + fase.id);
 
-        botao.addEventListener("click", () => {
-            abrirSerie(fase.id);
-        });
+        if (botao) {
+
+            botao.addEventListener("click", () => {
+                abrirSerie(fase.id);
+            });
+
+        }
 
     });
 
 
+    // CAMPEÃO
+
     if (playoffs.final && playoffs.final.vencedor) {
+
+        const equipeCampea = buscarEquipe(playoffs.final.vencedor);
+
+        let logoCampea = "";
+
+        if (
+            equipeCampea?.logoUrl &&
+            /^https?:\/\//i.test(equipeCampea.logoUrl)
+        ) {
+
+            logoCampea = `
+
+                <img
+                    class="logo-campeao"
+                    src="${escaparHTML(equipeCampea.logoUrl)}"
+                    alt="Logo do campeão"
+                    onerror="this.style.display='none'"
+                >
+
+            `;
+
+        }
 
         chave.innerHTML += `
 
@@ -739,7 +911,9 @@ function mostrar() {
 
                 🏆 CAMPEÃO VCC
 
-                <br><br>
+                ${logoCampea}
+
+                <br>
 
                 ${escaparHTML(playoffs.final.vencedor)}
 
@@ -806,4 +980,3 @@ btnLimpar.addEventListener("click", limparPlayoffs);
 
 </body>
 </html>
-
