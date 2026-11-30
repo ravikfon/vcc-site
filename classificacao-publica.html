@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -15,56 +14,137 @@
     font-family: Arial, sans-serif;
 }
 
+:root {
+    --azul: #1685ff;
+    --ciano: #00d9ff;
+    --fundo: #070d1b;
+    --card: #101c32;
+}
+
 body {
     margin: 0;
-    padding: 20px;
-    background: #111827;
+    padding: 25px 15px;
+    min-height: 100vh;
     color: white;
+    background:
+        radial-gradient(circle at 10% 10%, #103b70 0, transparent 35%),
+        radial-gradient(circle at 90% 90%, #082c50 0, transparent 35%),
+        var(--fundo);
+    background-attachment: fixed;
+    overflow-x: hidden;
 }
 
 .container {
-    max-width: 1000px;
+    position: relative;
+    max-width: 1100px;
     margin: auto;
-    background: #1f2937;
-    padding: 20px;
-    border-radius: 15px;
+    padding: 25px;
+    background: linear-gradient(145deg, #14233d, #0b1426);
+    border: 1px solid rgba(0, 153, 255, 0.4);
+    border-radius: 18px;
+    box-shadow:
+        0 0 25px rgba(0, 119, 255, 0.18),
+        inset 0 0 20px rgba(0, 119, 255, 0.04);
+    animation: entrada 0.8s ease;
+}
+
+@keyframes entrada {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 h1 {
     text-align: center;
-    color: #60a5fa;
+    font-size: 30px;
+    color: #fff;
+    text-shadow:
+        0 0 8px var(--azul),
+        0 0 20px var(--azul);
+    margin: 5px 0 25px;
+}
+
+.titulo-linha {
+    width: 120px;
+    height: 3px;
+    margin: -12px auto 25px;
+    background: linear-gradient(90deg, transparent, var(--ciano), transparent);
+    box-shadow: 0 0 12px var(--ciano);
+}
+
+#status {
+    text-align: center;
+    color: #7dd3fc;
+    font-size: 14px;
+    margin-bottom: 18px;
+    text-shadow: 0 0 8px rgba(0, 217, 255, 0.3);
 }
 
 .tabela-container {
     overflow-x: auto;
     width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 153, 255, 0.3);
 }
 
 table {
     width: 100%;
     min-width: 750px;
     border-collapse: collapse;
-    margin-top: 20px;
+    background: rgba(5, 15, 32, 0.7);
 }
 
 th {
-    background: #2563eb;
-    padding: 12px;
+    background: linear-gradient(90deg, #0755b8, #087fff, #0755b8);
+    color: white;
+    padding: 15px 12px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 8px rgba(255,255,255,0.4);
 }
 
 td {
-    padding: 12px;
+    padding: 13px 12px;
     text-align: center;
-    border-bottom: 1px solid #374151;
+    border-bottom: 1px solid rgba(59, 130, 246, 0.16);
+    color: #e2e8f0;
+    font-size: 14px;
+    transition: 0.25s;
 }
 
-tr:hover {
-    background: #374151;
+tbody tr {
+    transition: 0.25s;
+}
+
+tbody tr:hover {
+    background: rgba(0, 132, 255, 0.16);
+    box-shadow: inset 3px 0 var(--ciano);
 }
 
 .lider {
-    background: #423b20;
+    background: linear-gradient(
+        90deg,
+        rgba(0, 119, 255, 0.23),
+        rgba(0, 217, 255, 0.09)
+    );
     font-weight: bold;
+}
+
+.lider td {
+    color: #fff;
+    border-bottom: 1px solid rgba(0, 217, 255, 0.35);
+}
+
+.lider td:first-child {
+    color: #38dfff;
+    text-shadow: 0 0 10px #00bfff;
+    font-size: 17px;
 }
 
 .equipe-nome {
@@ -72,38 +152,81 @@ tr:hover {
     align-items: center;
     gap: 10px;
     text-align: left;
+    min-width: 150px;
+    font-weight: bold;
 }
 
 .logo-equipe {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     object-fit: contain;
-    border-radius: 6px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    padding: 3px;
+    border: 1px solid rgba(0, 217, 255, 0.3);
+    filter: drop-shadow(0 0 5px rgba(0, 153, 255, 0.5));
+}
+
+.lider .logo-equipe {
+    border-color: var(--ciano);
+    box-shadow: 0 0 12px rgba(0, 217, 255, 0.4);
 }
 
 .voltar {
     display: block;
-    margin-top: 20px;
+    max-width: 280px;
+    margin: 25px auto 0;
     text-align: center;
     color: white;
     text-decoration: none;
-    background: #2563eb;
-    padding: 12px;
-    border-radius: 8px;
+    background: linear-gradient(90deg, #0755b8, #087fff);
+    padding: 14px;
+    border: 1px solid rgba(0, 217, 255, 0.5);
+    border-radius: 10px;
+    font-weight: bold;
+    box-shadow: 0 0 15px rgba(0, 119, 255, 0.25);
+    transition: 0.3s;
 }
 
-#status {
-    text-align: center;
-    color: #93c5fd;
+.voltar:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 22px rgba(0, 153, 255, 0.65);
+    background: linear-gradient(90deg, #087fff, #00aaff);
 }
 
 @media(max-width: 600px) {
     body {
-        padding: 10px;
+        padding: 12px 8px;
     }
 
     .container {
-        padding: 12px;
+        padding: 15px 10px;
+        border-radius: 13px;
+    }
+
+    h1 {
+        font-size: 23px;
+    }
+
+    th, td {
+        padding: 11px 9px;
+        font-size: 12px;
+    }
+
+    .logo-equipe {
+        width: 34px;
+        height: 34px;
+    }
+
+    .voltar {
+        max-width: 100%;
+    }
+}
+
+@media(prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
     }
 }
 </style>
@@ -113,7 +236,9 @@ tr:hover {
 
 <div class="container">
 
-<h1>🏆 Classificação VCC</h1>
+<h1>🏆 CLASSIFICAÇÃO VCC</h1>
+
+<div class="titulo-linha"></div>
 
 <p id="status">Carregando classificação...</p>
 
@@ -142,7 +267,7 @@ tr:hover {
 </div>
 
 <a class="voltar" href="index.html">
-⬅ Voltar ao início
+⬅ VOLTAR AO INÍCIO
 </a>
 
 </div>
@@ -189,7 +314,6 @@ function calcularClassificacao() {
         pontos: 0
     }));
 
-
     partidas.forEach(p => {
 
         if (!p.finalizada) return;
@@ -204,29 +328,24 @@ function calcularClassificacao() {
         const rounds1 = Number(p.rounds1) || 0;
         const rounds2 = Number(p.rounds2) || 0;
 
-        // Jogos
         time1.jogos++;
         time2.jogos++;
 
-        // Mapas
         time1.mapasV += mapas1;
         time1.mapasD += mapas2;
 
         time2.mapasV += mapas2;
         time2.mapasD += mapas1;
 
-        // Rounds
         time1.roundsF += rounds1;
         time1.roundsS += rounds2;
 
         time2.roundsF += rounds2;
         time2.roundsS += rounds1;
 
-        // Saldo
         time1.saldo += rounds1 - rounds2;
         time2.saldo += rounds2 - rounds1;
 
-        // Vitória e pontuação
         if (mapas1 > mapas2) {
 
             time1.vitorias++;
@@ -243,12 +362,6 @@ function calcularClassificacao() {
 
     });
 
-
-    // ORDEM DA CLASSIFICAÇÃO
-    // 1. Pontos
-    // 2. Vitórias
-    // 3. Saldo de rounds
-
     tabela.sort((a, b) => {
 
         if (b.pontos !== a.pontos) {
@@ -262,7 +375,6 @@ function calcularClassificacao() {
         return b.saldo - a.saldo;
 
     });
-
 
     mostrarTabela(tabela);
 
@@ -291,7 +403,6 @@ function mostrarTabela(tabela) {
         return;
     }
 
-
     tabela.forEach((e, index) => {
 
         const linha = document.createElement("tr");
@@ -309,9 +420,6 @@ function mostrarTabela(tabela) {
         }
 
         adicionarCelula(`${index + 1}º`);
-
-
-        // NOME E LOGO
 
         const celulaEquipe = document.createElement("td");
 
@@ -338,7 +446,6 @@ function mostrarTabela(tabela) {
         nomeContainer.appendChild(nome);
         celulaEquipe.appendChild(nomeContainer);
         linha.appendChild(celulaEquipe);
-
 
         adicionarCelula(e.jogos);
         adicionarCelula(e.vitorias);
