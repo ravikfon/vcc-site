@@ -120,6 +120,11 @@ button:disabled {
 import { auth, db } from "./firebase.js";
 
 import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
     collection,
     onSnapshot,
     doc,
@@ -128,7 +133,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 
-const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2";
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
 
 const documentoPlayoffs = doc(db, "playoffs", "principal");
 
@@ -147,60 +152,47 @@ let sistemaIniciado = false;
 let acessoAutorizado = false;
 
 
-// VERIFICAR ACESSO ADMINISTRATIVO
+// VERIFICAR LOGIN DO ADMINISTRADOR
 
-async function verificarAcesso() {
+onAuthStateChanged(auth, async usuario => {
 
-    try {
-
-        // Aguarda o Firebase recuperar a sessão salva
-        await auth.authStateReady();
-
-        const usuario = auth.currentUser;
+    if (!usuario) {
 
         document.body.style.visibility = "visible";
 
-        if (!usuario) {
+        status.textContent =
+            "Sessão não encontrada. Entre novamente pelo painel.";
 
-            status.textContent =
-                "Sessão não encontrada. Entre novamente pelo painel administrativo.";
+        btnGerar.disabled = true;
+        btnLimpar.disabled = true;
 
-            btnGerar.disabled = true;
-            btnLimpar.disabled = true;
-
-            return;
-        }
-
-        if (usuario.uid !== ADMIN_UID) {
-
-            status.textContent =
-                "Esta conta não tem permissão de administrador.";
-
-            btnGerar.disabled = true;
-            btnLimpar.disabled = true;
-
-            return;
-        }
-
-        acessoAutorizado = true;
-
-        status.textContent = "Conectado ao Firebase";
-
-        iniciarSistema();
-
-    } catch (erro) {
-
-        console.error("Erro ao verificar acesso:", erro);
-
-        document.body.style.visibility = "visible";
-
-        status.textContent = "Erro ao verificar sua sessão.";
-
+        return;
     }
 
-}
+    if (usuario.uid !== ADMIN_UID) {
 
-verificarAcesso();
+        document.body.style.visibility = "visible";
+
+        status.textContent =
+            "Esta conta não tem permissão de administrador.";
+
+        btnGerar.disabled = true;
+        btnLimpar.disabled = true;
+
+        await signOut(auth);
+
+        return;
+    }
+
+    acessoAutorizado = true;
+
+    document.body.style.visibility = "visible";
+
+    status.textContent = "Conectado ao Firebase";
+
+    iniciarSistema();
+
+});
 
 
 // INICIAR SISTEMA
@@ -740,3 +732,4 @@ btnLimpar.addEventListener("click", limparPlayoffs);
 
 </body>
 </html>
+
