@@ -1,464 +1,709 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Partidas VCC</title>
 
 <style>
-
-body{
-font-family:Arial, sans-serif;
-background:#f1f1f1;
-padding:20px;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-.container{
-background:white;
-padding:20px;
-border-radius:10px;
-max-width:700px;
-margin:auto;
+body {
+    margin: 0;
+    padding: 20px;
+    background: #111827;
+    color: white;
+}
+
+.container {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 700px;
+    margin: auto;
 }
 
 select,
 input,
-button{
-
-width:100%;
-padding:12px;
-margin:8px 0;
-border-radius:5px;
-border:1px solid #ccc;
-
+button {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border-radius: 5px;
+    border: 1px solid #ccc;
 }
 
-button{
-
-background:#0066ff;
-color:white;
-border:none;
-cursor:pointer;
-
+select,
+input {
+    background: white;
+    color: #111;
 }
 
-.partida{
-
-background:#eee;
-padding:15px;
-margin-top:15px;
-border-radius:8px;
-
+button {
+    background: #0066ff;
+    color: white;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
 }
 
-.finalizada{
-
-background:#d4ffd4;
-
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
-.excluir{
-
-background:red;
-
+.partida {
+    background: #374151;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 8px;
 }
 
-.editar{
-
-background:#009900;
-
+.finalizada {
+    border-left: 5px solid #22c55e;
 }
 
-.resultado{
-
-margin-top:10px;
-padding:10px;
-background:white;
-border-radius:5px;
-
+.excluir {
+    background: #dc2626;
 }
 
+.editar {
+    background: #009900;
+}
+
+.resultado {
+    margin-top: 10px;
+    padding: 10px;
+    background: #1f2937;
+    border-radius: 5px;
+    line-height: 1.8;
+}
+
+#status {
+    text-align: center;
+    color: #93c5fd;
+    margin: 12px 0;
+}
+
+#mensagem {
+    text-align: center;
+    color: #fca5a5;
+    margin-top: 10px;
+}
 </style>
-
 </head>
 
-
-<body>
-
+<body style="visibility:hidden">
 
 <div class="container">
 
+    <h2>🎮 Agenda de Partidas VCC</h2>
 
-<h2>🎮 Agenda de Partidas VCC</h2>
+    <p id="status">Verificando acesso...</p>
+    <p id="mensagem"></p>
 
+    <h3>Nova Série MD3</h3>
 
-<h3>Nova Série MD3</h3>
+    <label>Equipe 1</label>
+    <select id="time1"></select>
 
+    <label>Equipe 2</label>
+    <select id="time2"></select>
 
-<label>Equipe 1</label>
+    <label>Data</label>
+    <input id="data" type="date">
 
-<select id="time1"></select>
+    <label>Horário</label>
+    <input id="hora" type="time">
 
+    <button id="btnSalvar" type="button">
+        Adicionar Série
+    </button>
 
-<label>Equipe 2</label>
+    <button id="btnCancelar" type="button" hidden>
+        Cancelar edição
+    </button>
 
-<select id="time2"></select>
+    <h3>Partidas Agendadas</h3>
 
-
-
-<input id="data" type="date">
-
-
-<input id="hora" type="time">
-
-
-<button onclick="salvarPartida()">
-
-Adicionar Série
-
-</button>
-
-
-
-<h3>Partidas Agendadas</h3>
-
-
-<div id="lista"></div>
-
+    <div id="lista"></div>
 
 </div>
 
+<script type="module">
 
-<script>
-  // Lista de equipes cadastradas
-let equipes = JSON.parse(localStorage.getItem("equipes")) || [];
+import { auth, db } from "./firebase.js";
 
-let partidas = JSON.parse(localStorage.getItem("partidas")) || [];
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-let editando = -1;
+import {
+    collection,
+    onSnapshot,
+    addDoc,
+    updateDoc,
+    deleteDoc,
+    doc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
+
+const campoTime1 = document.getElementById("time1");
+const campoTime2 = document.getElementById("time2");
+const campoData = document.getElementById("data");
+const campoHora = document.getElementById("hora");
+
+const lista = document.getElementById("lista");
+const status = document.getElementById("status");
+const mensagem = document.getElementById("mensagem");
+
+const btnSalvar = document.getElementById("btnSalvar");
+const btnCancelar = document.getElementById("btnCancelar");
+
+let equipes = [];
+let partidas = [];
+let editando = null;
+let migracaoIniciada = false;
+
+function mostrarMensagem(texto) {
+    mensagem.textContent = texto;
+}
+
+function atualizarStatus(texto) {
+    status.textContent = texto;
+}
 
 
-// Carregar equipes nos campos de seleção
-function carregarEquipes(){
+// VERIFICAR LOGIN DO ADMINISTRADOR
 
-let select1 = document.getElementById("time1");
-let select2 = document.getElementById("time2");
+onAuthStateChanged(auth, async usuario => {
 
+    if (!usuario) {
+        window.location.href = "admin.html";
+        return;
+    }
 
-select1.innerHTML = "";
-select2.innerHTML = "";
+    if (usuario.uid !== ADMIN_UID) {
 
+        mostrarMensagem("Acesso não autorizado.");
 
-equipes.forEach(e=>{
+        await signOut(auth);
 
-select1.innerHTML += `
-<option value="${e.nome}">
-${e.nome}
-</option>
-`;
+        window.location.href = "admin.html";
+        return;
+    }
 
-select2.innerHTML += `
-<option value="${e.nome}">
-${e.nome}
-</option>
-`;
+    document.body.style.visibility = "visible";
+
+    atualizarStatus("Conectado ao Firebase");
+
+    iniciarSistema();
 
 });
 
 
-}
+// CARREGAR EQUIPES DO FIREBASE
 
+function observarEquipes() {
 
-function salvarPartida(){
+    onSnapshot(collection(db, "equipes"), snapshot => {
 
+        equipes = [];
 
-let partida = {
+        snapshot.forEach(documento => {
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+        });
 
-time1:document.getElementById("time1").value,
+        carregarEquipes();
 
-time2:document.getElementById("time2").value,
+    }, erro => {
 
-data:document.getElementById("data").value,
+        console.error(erro);
+        mostrarMensagem("Erro ao carregar equipes.");
 
-hora:document.getElementById("hora").value,
-
-
-// Dados da MD3
-mapas1:0,
-mapas2:0,
-
-rounds1:0,
-rounds2:0,
-
-
-finalizada:false
-
-};
-
-
-
-if(editando === -1){
-
-partidas.push(partida);
-
-}else{
-
-partidas[editando] = partida;
-
-editando = -1;
+    });
 
 }
 
 
+function carregarEquipes() {
 
-localStorage.setItem(
-"partidas",
-JSON.stringify(partidas)
-);
+    const valor1 = campoTime1.value;
+    const valor2 = campoTime2.value;
 
+    campoTime1.innerHTML = "";
+    campoTime2.innerHTML = "";
 
+    equipes.forEach(equipe => {
 
-mostrarPartidas();
+        const opcao1 = document.createElement("option");
+        opcao1.value = equipe.nome;
+        opcao1.textContent = equipe.nome;
 
+        const opcao2 = document.createElement("option");
+        opcao2.value = equipe.nome;
+        opcao2.textContent = equipe.nome;
 
-}
+        campoTime1.appendChild(opcao1);
+        campoTime2.appendChild(opcao2);
 
+    });
 
+    if (equipes.some(e => e.nome === valor1)) {
+        campoTime1.value = valor1;
+    }
 
-function editarPartida(index){
+    if (equipes.some(e => e.nome === valor2)) {
+        campoTime2.value = valor2;
+    }
 
+    btnSalvar.disabled = equipes.length < 2;
 
-let p = partidas[index];
-
-
-document.getElementById("time1").value = p.time1;
-
-document.getElementById("time2").value = p.time2;
-
-document.getElementById("data").value = p.data;
-
-document.getElementById("hora").value = p.hora;
-
-
-editando = index;
-
-
-}
-
-
-
-
-function excluirPartida(index){
-
-
-let confirmar = confirm(
-"Deseja excluir esta partida?"
-);
-
-
-if(confirmar){
-
-partidas.splice(index,1);
-
-
-localStorage.setItem(
-"partidas",
-JSON.stringify(partidas)
-);
-
-
-mostrarPartidas();
+    if (equipes.length < 2) {
+        mostrarMensagem("Cadastre pelo menos duas equipes primeiro.");
+    } else {
+        mostrarMensagem("");
+    }
 
 }
 
 
-}
+// SALVAR OU EDITAR PARTIDA
 
+async function salvarPartida() {
 
+    const time1 = campoTime1.value;
+    const time2 = campoTime2.value;
+    const data = campoData.value;
+    const hora = campoHora.value;
 
-function mostrarPartidas(){
+    if (!time1 || !time2) {
+        mostrarMensagem("Selecione as duas equipes.");
+        return;
+    }
 
+    if (time1 === time2) {
+        mostrarMensagem("Escolha duas equipes diferentes.");
+        return;
+    }
 
-let lista=document.getElementById("lista");
+    if (!data || !hora) {
+        mostrarMensagem("Informe a data e o horário.");
+        return;
+    }
 
+    const dados = {
+        time1,
+        time2,
+        data,
+        hora
+    };
 
-lista.innerHTML="";
+    try {
 
+        btnSalvar.disabled = true;
 
+        if (editando) {
 
-partidas.forEach((p,index)=>{
+            await updateDoc(
+                doc(db, "partidas", editando),
+                dados
+            );
 
+            atualizarStatus("Partida atualizada!");
 
-lista.innerHTML += `
+        } else {
 
-<div class="partida">
+            await addDoc(
+                collection(db, "partidas"),
+                {
+                    ...dados,
+                    mapas1: 0,
+                    mapas2: 0,
+                    rounds1: 0,
+                    rounds2: 0,
+                    finalizada: false,
+                    criadoEm: Date.now()
+                }
+            );
 
+            atualizarStatus("Partida salva no Firebase!");
 
-<strong>
-${p.time1} 🆚 ${p.time2}
-</strong>
+        }
 
-<br>
+        limparCampos();
 
-📅 ${p.data}
+    } catch (erro) {
 
-<br>
+        console.error(erro);
+        mostrarMensagem("Não foi possível salvar a partida.");
 
-⏰ ${p.hora}
+    } finally {
 
+        btnSalvar.disabled = false;
 
-${p.finalizada ? `
-
-<div class="resultado">
-
-🏆 Série finalizada
-
-<br>
-
-${p.time1} ${p.mapas1} x ${p.mapas2} ${p.time2}
-
-<br>
-
-🎯 Rounds:
-${p.rounds1} x ${p.rounds2}
-
-</div>
-
-
-`:""}
-
-
-
-${!p.finalizada ? `
-
-<button onclick="editarPartida(${index})" class="editar">
-
-Editar
-
-</button>
-
-
-<button onclick="finalizarPartida(${index})">
-
-Finalizar MD3
-
-</button>
-
-
-`:""}
-
-
-
-<button onclick="excluirPartida(${index})" class="excluir">
-
-Excluir
-
-</button>
-
-
-</div>
-
-`;
-
-});
-
+    }
 
 }
 
 
+// LIMPAR CAMPOS
 
-// iniciar página
+function limparCampos() {
 
-carregarEquipes();
+    campoData.value = "";
+    campoHora.value = "";
 
-mostrarPartidas();
-function finalizarPartida(index){
+    editando = null;
 
-
-let p = partidas[index];
-
-
-// Mapas
-let mapas1 = prompt(
-"Quantos mapas "+p.time1+" ganhou? (0,1 ou 2)"
-);
-
-let mapas2 = prompt(
-"Quantos mapas "+p.time2+" ganhou? (0,1 ou 2)"
-);
-
-
-// Rounds
-let rounds1 = prompt(
-"Quantos rounds "+p.time1+" fez?"
-);
-
-let rounds2 = prompt(
-"Quantos rounds "+p.time2+" fez?"
-);
-
-
-
-if(mapas1 === null || mapas2 === null || rounds1 === null || rounds2 === null){
-
-return;
+    btnSalvar.textContent = "Adicionar Série";
+    btnCancelar.hidden = true;
 
 }
 
 
+// EDITAR PARTIDA
 
-mapas1 = Number(mapas1);
-mapas2 = Number(mapas2);
+function editarPartida(id) {
 
-rounds1 = Number(rounds1);
-rounds2 = Number(rounds2);
+    const partida = partidas.find(p => p.id === id);
 
+    if (!partida || partida.finalizada) return;
 
+    campoTime1.value = partida.time1;
+    campoTime2.value = partida.time2;
 
-p.mapas1 = mapas1;
+    campoData.value = partida.data || "";
+    campoHora.value = partida.hora || "";
 
-p.mapas2 = mapas2;
+    editando = id;
 
-p.rounds1 = rounds1;
+    btnSalvar.textContent = "Salvar Alterações";
+    btnCancelar.hidden = false;
 
-p.rounds2 = rounds2;
-
-
-p.finalizada = true;
-
-
-
-if(mapas1 > mapas2){
-
-p.vencedor = p.time1;
-
-}else{
-
-p.vencedor = p.time2;
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 
 }
 
 
+// EXCLUIR PARTIDA
 
-localStorage.setItem(
-"partidas",
-JSON.stringify(partidas)
-);
+async function excluirPartida(id) {
 
+    const confirmar = confirm(
+        "Deseja excluir esta partida?"
+    );
 
+    if (!confirmar) return;
 
-mostrarPartidas();
+    try {
 
+        await deleteDoc(doc(db, "partidas", id));
 
+        atualizarStatus("Partida excluída do Firebase!");
+
+    } catch (erro) {
+
+        console.error(erro);
+        mostrarMensagem("Erro ao excluir partida.");
+
+    }
 
 }
-mostrarPartidas();
+
+
+// FINALIZAR MD3
+
+async function finalizarPartida(id) {
+
+    const partida = partidas.find(p => p.id === id);
+
+    if (!partida || partida.finalizada) return;
+
+    let mapas1 = prompt(
+        "Quantos mapas " + partida.time1 + " ganhou? (0, 1 ou 2)"
+    );
+
+    if (mapas1 === null) return;
+
+    let mapas2 = prompt(
+        "Quantos mapas " + partida.time2 + " ganhou? (0, 1 ou 2)"
+    );
+
+    if (mapas2 === null) return;
+
+    let rounds1 = prompt(
+        "Quantos rounds " + partida.time1 + " fez?"
+    );
+
+    if (rounds1 === null) return;
+
+    let rounds2 = prompt(
+        "Quantos rounds " + partida.time2 + " fez?"
+    );
+
+    if (rounds2 === null) return;
+
+    const valores = [mapas1, mapas2, rounds1, rounds2];
+
+    if (valores.some(v => v.trim() === "" || !Number.isInteger(Number(v)))) {
+        alert("Digite apenas números inteiros.");
+        return;
+    }
+
+    mapas1 = Number(mapas1);
+    mapas2 = Number(mapas2);
+    rounds1 = Number(rounds1);
+    rounds2 = Number(rounds2);
+
+    const resultadoValido =
+        (mapas1 === 2 && (mapas2 === 0 || mapas2 === 1)) ||
+        (mapas2 === 2 && (mapas1 === 0 || mapas1 === 1));
+
+    if (!resultadoValido) {
+        alert("Resultado inválido para uma MD3. Uma equipe precisa vencer por 2 a 0 ou 2 a 1.");
+        return;
+    }
+
+    if (rounds1 < 0 || rounds2 < 0) {
+        alert("Os rounds não podem ser negativos.");
+        return;
+    }
+
+    const vencedor = mapas1 > mapas2
+        ? partida.time1
+        : partida.time2;
+
+    try {
+
+        await updateDoc(
+            doc(db, "partidas", id),
+            {
+                mapas1,
+                mapas2,
+                rounds1,
+                rounds2,
+                vencedor,
+                finalizada: true,
+                finalizadaEm: Date.now()
+            }
+        );
+
+        atualizarStatus("Resultado salvo no Firebase!");
+
+    } catch (erro) {
+
+        console.error(erro);
+        mostrarMensagem("Erro ao salvar o resultado.");
+
+    }
+
+}
+
+
+// MOSTRAR PARTIDAS
+
+function mostrarPartidas() {
+
+    lista.innerHTML = "";
+
+    if (partidas.length === 0) {
+
+        lista.textContent = "Nenhuma partida cadastrada.";
+        return;
+
+    }
+
+    const ordenadas = [...partidas].sort((a, b) => {
+
+        const dataA = (a.data || "") + (a.hora || "");
+        const dataB = (b.data || "") + (b.hora || "");
+
+        return dataA.localeCompare(dataB);
+
+    });
+
+    ordenadas.forEach(partida => {
+
+        const card = document.createElement("div");
+
+        card.className = "partida";
+
+        if (partida.finalizada) {
+            card.classList.add("finalizada");
+        }
+
+        const titulo = document.createElement("strong");
+        titulo.textContent = partida.time1 + " 🆚 " + partida.time2;
+
+        const data = document.createElement("p");
+        data.textContent = "📅 " + (partida.data || "Sem data");
+
+        const hora = document.createElement("p");
+        hora.textContent = "⏰ " + (partida.hora || "Sem horário");
+
+        card.append(titulo, data, hora);
+
+        if (partida.finalizada) {
+
+            const resultado = document.createElement("div");
+            resultado.className = "resultado";
+
+            resultado.textContent =
+                "🏆 Série finalizada | Vencedor: " +
+                partida.vencedor +
+                " | " +
+                partida.time1 + " " +
+                partida.mapas1 + " x " +
+                partida.mapas2 + " " +
+                partida.time2 +
+                " | 🎯 Rounds: " +
+                partida.rounds1 + " x " +
+                partida.rounds2;
+
+            card.appendChild(resultado);
+
+        } else {
+
+            const btnEditar = document.createElement("button");
+            btnEditar.className = "editar";
+            btnEditar.textContent = "Editar";
+
+            btnEditar.addEventListener("click", () => {
+                editarPartida(partida.id);
+            });
+
+            const btnFinalizar = document.createElement("button");
+            btnFinalizar.textContent = "Finalizar MD3";
+
+            btnFinalizar.addEventListener("click", () => {
+                finalizarPartida(partida.id);
+            });
+
+            card.append(btnEditar, btnFinalizar);
+
+        }
+
+        const btnExcluir = document.createElement("button");
+        btnExcluir.className = "excluir";
+        btnExcluir.textContent = "Excluir";
+
+        btnExcluir.addEventListener("click", () => {
+            excluirPartida(partida.id);
+        });
+
+        card.appendChild(btnExcluir);
+
+        lista.appendChild(card);
+
+    });
+
+}
+
+
+// OBSERVAR PARTIDAS EM TEMPO REAL
+
+function observarPartidas() {
+
+    onSnapshot(collection(db, "partidas"), async snapshot => {
+
+        if (snapshot.empty && !migracaoIniciada) {
+
+            migracaoIniciada = true;
+
+            const antigas = JSON.parse(
+                localStorage.getItem("partidas")
+            ) || [];
+
+            if (antigas.length > 0) {
+
+                atualizarStatus("Importando partidas antigas...");
+
+                try {
+
+                    for (const partida of antigas) {
+
+                        const { id, ...dados } = partida;
+
+                        await addDoc(
+                            collection(db, "partidas"),
+                            {
+                                ...dados,
+                                criadoEm: Date.now()
+                            }
+                        );
+
+                    }
+
+                    atualizarStatus("Partidas antigas importadas!");
+
+                } catch (erro) {
+
+                    console.error(erro);
+                    mostrarMensagem("Erro ao importar partidas antigas.");
+
+                }
+
+            }
+
+            return;
+
+        }
+
+        partidas = [];
+
+        snapshot.forEach(documento => {
+
+            partidas.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        mostrarPartidas();
+
+        atualizarStatus("Partidas sincronizadas com o Firebase");
+
+    }, erro => {
+
+        console.error(erro);
+        mostrarMensagem("Erro ao sincronizar partidas. Verifique as permissões do Firebase.");
+
+    });
+
+}
+
+
+// BOTÕES
+
+btnSalvar.addEventListener("click", salvarPartida);
+
+btnCancelar.addEventListener("click", limparCampos);
+
+
+// INICIAR SISTEMA
+
+function iniciarSistema() {
+
+    observarEquipes();
+    observarPartidas();
+
+}
 
 </script>
 
 </body>
-
 </html>
