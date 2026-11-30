@@ -9,69 +9,105 @@
 <title>Playoffs VCC</title>
 
 <style>
-*{
-box-sizing:border-box;
-font-family:Arial,sans-serif;
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-body{
-margin:0;
-padding:20px;
-background:#111827;
-color:white;
+body {
+    margin: 0;
+    padding: 20px;
+    background: #111827;
+    color: white;
 }
 
-.container{
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-h1{
-text-align:center;
-color:#60a5fa;
+h1 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-.fase{
-background:#374151;
-padding:20px;
-margin-top:20px;
-border-radius:12px;
-text-align:center;
+.fase {
+    background: #374151;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 12px;
+    text-align: center;
 }
 
-.titulo{
-font-size:20px;
-color:#93c5fd;
-margin-bottom:15px;
+.titulo {
+    font-size: 20px;
+    color: #93c5fd;
+    margin-bottom: 15px;
 }
 
-.time{
-font-size:18px;
-font-weight:bold;
+.time {
+    font-size: 18px;
+    font-weight: bold;
 }
 
-.voltar{
-display:block;
-text-align:center;
-margin-top:25px;
-background:#2563eb;
-padding:12px;
-border-radius:8px;
-color:white;
-text-decoration:none;
+.placar {
+    font-size: 30px;
+    font-weight: bold;
+    color: #facc15;
+    margin: 15px 0;
 }
 
-.campeao{
-background:#f59e0b;
-color:#111;
+.vencedor {
+    color: #4ade80;
+    font-weight: bold;
+    margin-top: 12px;
 }
 
-.campeao .titulo{
-color:#111;
+.aguardando {
+    color: #9ca3af;
+    margin-top: 12px;
 }
+
+.detalhes {
+    background: #1f2937;
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 15px;
+    color: #d1d5db;
+    font-size: 14px;
+}
+
+.detalhes p {
+    margin: 8px 0;
+}
+
+.voltar {
+    display: block;
+    text-align: center;
+    margin-top: 25px;
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+}
+
+.campeao {
+    background: #f59e0b;
+    color: #111;
+}
+
+.campeao .titulo {
+    color: #111;
+}
+
+.campeao .time {
+    font-size: 25px;
+}
+
 </style>
 
 </head>
@@ -105,128 +141,243 @@ const chave = document.getElementById("chave");
 
 const documentoPlayoffs = doc(db, "playoffs", "principal");
 
-function escapar(valor){
 
-return String(valor || "")
-.replaceAll("&", "&amp;")
-.replaceAll("<", "&lt;")
-.replaceAll(">", "&gt;")
-.replaceAll('"', "&quot;")
-.replaceAll("'", "&#039;");
+// ESCAPAR TEXTO
+
+function escapar(valor) {
+
+    return String(valor ?? "")
+        .replace(/[&<>"']/g, caractere => {
+
+            const entidades = {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            };
+
+            return entidades[caractere];
+
+        });
+
+}
+
+
+// RESULTADOS DOS MAPAS
+
+function mostrarResultadosMapas(confronto) {
+
+    if (
+        !Array.isArray(confronto.resultadosMapas) ||
+        confronto.resultadosMapas.length === 0
+    ) {
+        return "";
+    }
+
+    let html = `
+        <div class="detalhes">
+            <strong>📊 Resultados dos mapas</strong>
+    `;
+
+    confronto.resultadosMapas.forEach(resultado => {
+
+        html += `
+            <p>
+                Mapa ${Number(resultado.mapa)}:
+                ${escapar(resultado.rounds1)}
+                x
+                ${escapar(resultado.rounds2)}
+                <br>
+                🏆 ${escapar(resultado.vencedor)}
+            </p>
+        `;
+
+    });
+
+    html += "</div>";
+
+    return html;
 
 }
 
-function mostrarFase(titulo, time1, time2){
 
-return `
-<div class="fase">
+// MOSTRAR FASE
 
-<div class="titulo">
-${titulo}
-</div>
+function mostrarFase(titulo, confronto) {
 
-<div class="time">
-${escapar(time1) || "Aguardando"}
-🆚
-${escapar(time2) || "Aguardando"}
-</div>
+    confronto = confronto || {};
 
-</div>
-`;
+    const time1 = confronto.time1 || "Aguardando";
+    const time2 = confronto.time2 || "Aguardando";
+
+    const vencedor = confronto.vencedor || "";
+
+    const temResultado =
+        vencedor &&
+        Number.isFinite(Number(confronto.mapas1)) &&
+        Number.isFinite(Number(confronto.mapas2));
+
+    let resultadoHTML = "";
+
+    if (temResultado) {
+
+        resultadoHTML = `
+
+            <div class="placar">
+                ${Number(confronto.mapas1)}
+                x
+                ${Number(confronto.mapas2)}
+            </div>
+
+            <div class="vencedor">
+                🏆 Vencedor: ${escapar(vencedor)}
+            </div>
+
+            ${mostrarResultadosMapas(confronto)}
+
+        `;
+
+    } else if (vencedor) {
+
+        resultadoHTML = `
+
+            <div class="vencedor">
+                🏆 Vencedor: ${escapar(vencedor)}
+            </div>
+
+        `;
+
+    } else {
+
+        resultadoHTML = `
+            <div class="aguardando">
+                Aguardando resultado
+            </div>
+        `;
+
+    }
+
+    return `
+
+        <div class="fase">
+
+            <div class="titulo">
+                ${titulo}
+            </div>
+
+            <div class="time">
+                ${escapar(time1)}
+                🆚
+                ${escapar(time2)}
+            </div>
+
+            ${resultadoHTML}
+
+        </div>
+
+    `;
 
 }
+
+
+// MONITORAR FIREBASE
 
 onSnapshot(documentoPlayoffs, (snapshot) => {
 
-if(!snapshot.exists()){
+    if (!snapshot.exists()) {
 
-chave.innerHTML = `
-<p>Nenhum playoff gerado ainda.</p>
-`;
+        chave.innerHTML = `
+            <p>Nenhum playoff gerado ainda.</p>
+        `;
 
-return;
+        return;
 
-}
+    }
 
-const playoffs = snapshot.data();
+    const playoffs = snapshot.data();
 
-if(!playoffs.playoff1){
+    if (!playoffs.playoff1) {
 
-chave.innerHTML = `
-<p>Nenhum playoff gerado ainda.</p>
-`;
+        chave.innerHTML = `
+            <p>Nenhum playoff gerado ainda.</p>
+        `;
 
-return;
+        return;
 
-}
+    }
 
-chave.innerHTML =
+    chave.innerHTML =
 
-mostrarFase(
-"🔥 Playoff 1",
-playoffs.playoff1?.time1,
-playoffs.playoff1?.time2
-)
+        mostrarFase(
+            "🔥 Playoff 1",
+            playoffs.playoff1
+        )
 
-+
+        +
 
-mostrarFase(
-"🔥 Playoff 2",
-playoffs.playoff2?.time1,
-playoffs.playoff2?.time2
-)
+        mostrarFase(
+            "🔥 Playoff 2",
+            playoffs.playoff2
+        )
 
-+
+        +
 
-mostrarFase(
-"🔥 Playoff 3",
-playoffs.playoff3?.time1,
-playoffs.playoff3?.time2
-)
+        mostrarFase(
+            "🔥 Playoff 3",
+            playoffs.playoff3
+        )
 
-+
+        +
 
-mostrarFase(
-"⚔️ Semifinal",
-playoffs.semi?.time1,
-playoffs.semi?.time2
-)
+        mostrarFase(
+            "⚔️ Semifinal",
+            playoffs.semi
+        )
 
-+
+        +
 
-mostrarFase(
-"🏆 Final MD5",
-playoffs.final?.time1,
-playoffs.final?.time2
-);
+        mostrarFase(
+            "🏆 Final MD5",
+            playoffs.final
+        );
 
-if(playoffs.final?.vencedor){
 
-chave.innerHTML += `
+    // CAMPEÃO
 
-<div class="fase campeao">
+    if (playoffs.final?.vencedor) {
 
-<div class="titulo">
-🏆 CAMPEÃO VCC
-</div>
+        chave.innerHTML += `
 
-<div class="time">
-${escapar(playoffs.final.vencedor)}
-</div>
+            <div class="fase campeao">
 
-</div>
+                <div class="titulo">
+                    🏆 CAMPEÃO VCC
+                </div>
 
-`;
+                <div class="time">
+                    ${escapar(playoffs.final.vencedor)}
+                </div>
 
-}
+                <div class="placar">
+                    ${Number(playoffs.final.mapas1 ?? 0)}
+                    x
+                    ${Number(playoffs.final.mapas2 ?? 0)}
+                </div>
+
+            </div>
+
+        `;
+
+    }
 
 }, (erro) => {
 
-console.error("Erro ao carregar playoffs:", erro);
+    console.error("Erro ao carregar playoffs:", erro);
 
-chave.innerHTML = `
-<p>Não foi possível carregar os playoffs.</p>
-`;
+    chave.innerHTML = `
+        <p>Não foi possível carregar os playoffs.</p>
+    `;
 
 });
 
@@ -234,3 +385,4 @@ chave.innerHTML = `
 
 </body>
 </html>
+

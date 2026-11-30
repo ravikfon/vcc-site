@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -87,6 +88,28 @@ button:disabled {
     color: #9ca3af;
 }
 
+.placar {
+    font-size: 28px;
+    font-weight: bold;
+    color: #facc15;
+    margin: 15px 0;
+}
+
+.vencedor {
+    color: #4ade80;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+.detalhes {
+    background: #1f2937;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 12px;
+    font-size: 14px;
+    color: #d1d5db;
+}
+
 #status {
     text-align: center;
     color: #93c5fd;
@@ -152,7 +175,7 @@ let sistemaIniciado = false;
 let acessoAutorizado = false;
 
 
-// VERIFICAR LOGIN DO ADMINISTRADOR
+// VERIFICAR LOGIN
 
 onAuthStateChanged(auth, async usuario => {
 
@@ -162,9 +185,6 @@ onAuthStateChanged(auth, async usuario => {
 
         status.textContent =
             "Sessão não encontrada. Entre novamente pelo painel.";
-
-        btnGerar.disabled = true;
-        btnLimpar.disabled = true;
 
         return;
     }
@@ -214,35 +234,29 @@ function iniciarSistema() {
 
 function observarEquipes() {
 
-    onSnapshot(
-        collection(db, "equipes"),
+    onSnapshot(collection(db, "equipes"), snapshot => {
 
-        snapshot => {
+        equipes = [];
 
-            equipes = [];
+        snapshot.forEach(documento => {
 
-            snapshot.forEach(documento => {
-
-                equipes.push({
-                    id: documento.id,
-                    ...documento.data()
-                });
-
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
             });
 
-            equipesCarregadas = true;
+        });
 
-            liberarGeracao();
+        equipesCarregadas = true;
 
-        },
+        liberarGeracao();
 
-        erro => {
+    }, erro => {
 
-            console.error(erro);
-            status.textContent = "Erro ao carregar equipes.";
+        console.error(erro);
+        status.textContent = "Erro ao carregar equipes.";
 
-        }
-    );
+    });
 
 }
 
@@ -251,72 +265,60 @@ function observarEquipes() {
 
 function observarPartidas() {
 
-    onSnapshot(
-        collection(db, "partidas"),
+    onSnapshot(collection(db, "partidas"), snapshot => {
 
-        snapshot => {
+        partidas = [];
 
-            partidas = [];
+        snapshot.forEach(documento => {
 
-            snapshot.forEach(documento => {
-
-                partidas.push({
-                    id: documento.id,
-                    ...documento.data()
-                });
-
+            partidas.push({
+                id: documento.id,
+                ...documento.data()
             });
 
-            partidasCarregadas = true;
+        });
 
-            liberarGeracao();
+        partidasCarregadas = true;
 
-        },
+        liberarGeracao();
 
-        erro => {
+    }, erro => {
 
-            console.error(erro);
-            status.textContent = "Erro ao carregar partidas.";
+        console.error(erro);
+        status.textContent = "Erro ao carregar partidas.";
 
-        }
-    );
+    });
 
 }
 
 
-// OBSERVAR PLAYOFFS NO FIREBASE
+// OBSERVAR PLAYOFFS
 
 function observarPlayoffs() {
 
-    onSnapshot(
-        documentoPlayoffs,
+    onSnapshot(documentoPlayoffs, snapshot => {
 
-        snapshot => {
+        if (snapshot.exists()) {
 
-            if (snapshot.exists()) {
+            playoffs = snapshot.data();
 
-                playoffs = snapshot.data();
+        } else {
 
-            } else {
-
-                playoffs = {};
-
-            }
-
-            mostrar();
-
-            status.textContent =
-                "Playoffs sincronizados com Firebase";
-
-        },
-
-        erro => {
-
-            console.error(erro);
-            status.textContent = "Erro ao carregar os playoffs.";
+            playoffs = {};
 
         }
-    );
+
+        mostrar();
+
+        status.textContent =
+            "Playoffs sincronizados com Firebase";
+
+    }, erro => {
+
+        console.error(erro);
+        status.textContent = "Erro ao carregar os playoffs.";
+
+    });
 
 }
 
@@ -327,9 +329,7 @@ function liberarGeracao() {
 
     if (!acessoAutorizado) return;
 
-    if (!equipesCarregadas || !partidasCarregadas) {
-        return;
-    }
+    if (!equipesCarregadas || !partidasCarregadas) return;
 
     btnGerar.disabled = false;
     btnLimpar.disabled = false;
@@ -405,7 +405,6 @@ function calcularClassificacao() {
         }
 
     });
-
 
     tabela.sort((a, b) => {
 
@@ -557,6 +556,40 @@ function escaparHTML(valor) {
 }
 
 
+// MOSTRAR DETALHES DOS MAPAS
+
+function mostrarResultadosMapas(confronto) {
+
+    if (!Array.isArray(confronto.resultadosMapas) ||
+        confronto.resultadosMapas.length === 0) {
+
+        return "";
+
+    }
+
+    let html = "<div class='detalhes'><strong>Resultados dos mapas</strong>";
+
+    confronto.resultadosMapas.forEach(resultado => {
+
+        html += `
+            <p>
+                Mapa ${Number(resultado.mapa)}:
+                ${escaparHTML(resultado.rounds1)}
+                x
+                ${escaparHTML(resultado.rounds2)}
+                — ${escaparHTML(resultado.vencedor)}
+            </p>
+        `;
+
+    });
+
+    html += "</div>";
+
+    return html;
+
+}
+
+
 // MOSTRAR PLAYOFFS
 
 function mostrar() {
@@ -605,14 +638,57 @@ function mostrar() {
 
         const confronto = playoffs[fase.id] || {};
 
-        const time1 = escaparHTML(confronto.time1 || "Aguardando");
-        const time2 = escaparHTML(confronto.time2 || "Aguardando");
+        const nome1 = confronto.time1 || "Aguardando";
+        const nome2 = confronto.time2 || "Aguardando";
+
+        const time1 = escaparHTML(nome1);
+        const time2 = escaparHTML(nome2);
 
         const vencedor = escaparHTML(confronto.vencedor || "");
 
-        const resultado = vencedor
-            ? "🏆 Vencedor: " + vencedor
-            : "Aguardando resultado";
+        const temResultado =
+            confronto.vencedor &&
+            Number.isFinite(Number(confronto.mapas1)) &&
+            Number.isFinite(Number(confronto.mapas2));
+
+        let resultadoHTML = "";
+
+        if (temResultado) {
+
+            resultadoHTML = `
+                <div class="placar">
+                    ${Number(confronto.mapas1)}
+                    x
+                    ${Number(confronto.mapas2)}
+                </div>
+
+                <p class="vencedor">
+                    🏆 Vencedor: ${vencedor}
+                </p>
+
+                ${mostrarResultadosMapas(confronto)}
+            `;
+
+        } else if (vencedor) {
+
+            resultadoHTML = `
+                <p class="vencedor">
+                    🏆 Vencedor: ${vencedor}
+                </p>
+                <p class="aguardando">
+                    Placar de mapas não disponível.
+                </p>
+            `;
+
+        } else {
+
+            resultadoHTML = `
+                <p class="aguardando">
+                    Aguardando resultado
+                </p>
+            `;
+
+        }
 
         const classe = fase.final ? "jogo final" : "jogo";
 
@@ -628,9 +704,7 @@ function mostrar() {
                     ${time2}
                 </div>
 
-                <p class="aguardando">
-                    ${resultado}
-                </p>
+                ${resultadoHTML}
 
                 <button
                     id="abrir-${fase.id}"
@@ -722,7 +796,7 @@ async function limparPlayoffs() {
 }
 
 
-// EVENTOS DOS BOTÕES
+// EVENTOS
 
 btnGerar.addEventListener("click", gerarPlayoffs);
 
