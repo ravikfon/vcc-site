@@ -1,322 +1,458 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Jogadores VCC</title>
 
-
 <style>
-
-body{
-
-font-family:Arial,sans-serif;
-background:#f1f1f1;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-background:white;
-padding:20px;
-border-radius:10px;
-max-width:700px;
-margin:auto;
-
+body {
+    background: #f1f1f1;
+    padding: 20px;
+    margin: 0;
 }
 
-
-input,select,button{
-
-width:100%;
-padding:12px;
-margin-top:10px;
-border-radius:5px;
-border:1px solid #ccc;
-
+.container {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 700px;
+    margin: auto;
 }
 
-
-button{
-
-background:#0066ff;
-color:white;
-border:none;
-cursor:pointer;
-
+input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
 }
 
-
-.jogador{
-
-background:#eee;
-padding:15px;
-margin-top:15px;
-border-radius:8px;
-
+button {
+    background: #0066ff;
+    color: white;
+    border: none;
+    cursor: pointer;
 }
 
-
-.excluir{
-
-background:red;
-
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
+.jogador {
+    background: #eee;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 8px;
+}
 
+.excluir {
+    background: red;
+}
+
+#status {
+    color: #2563eb;
+    font-size: 14px;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h2>👤 Cadastro de Jogadores VCC</h2>
 
-
+<p id="status">Carregando dados...</p>
 
 <label>Nome do jogador</label>
-
 <input id="nome" placeholder="Digite o nome">
 
-
-
 <label>Nick no jogo</label>
-
 <input id="nick" placeholder="Digite o nick">
 
-
-
 <label>Equipe</label>
-
 <select id="equipe">
-
+    <option value="">Carregando equipes...</option>
 </select>
 
-
-
-<button onclick="salvarJogador()">
-
+<button id="btnSalvar" onclick="salvarJogador()" disabled>
 Cadastrar Jogador
-
 </button>
-
-
 
 <h3>Jogadores cadastrados</h3>
 
-
-<div id="lista">
-
-</div>
-
+<div id="lista"></div>
 
 </div>
-<script>
+
+<script type="module">
+
+import { db } from "./firebase.js";
+
+import {
+    collection,
+    onSnapshot,
+    addDoc,
+    deleteDoc,
+    doc
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 
-let equipes =
-JSON.parse(localStorage.getItem("equipes")) || [];
+const nomeInput = document.getElementById("nome");
+const nickInput = document.getElementById("nick");
+const equipeSelect = document.getElementById("equipe");
+const lista = document.getElementById("lista");
+const status = document.getElementById("status");
+const btnSalvar = document.getElementById("btnSalvar");
+
+let equipes = [];
+let jogadores = [];
+
+let equipesCarregadas = false;
+let jogadoresCarregados = false;
+let migrando = false;
 
 
-let jogadores =
-JSON.parse(localStorage.getItem("jogadores")) || [];
+// CARREGAR EQUIPES DO FIREBASE
+
+onSnapshot(
+    collection(db, "equipes"),
+
+    snapshot => {
+
+        equipes = [];
+
+        snapshot.forEach(documento => {
+
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        equipesCarregadas = true;
+
+        carregarEquipes();
+        atualizarBotao();
+
+    },
+
+    erro => {
+
+        console.error(erro);
+        status.textContent = "Erro ao carregar equipes.";
+
+    }
+);
 
 
+// MOSTRAR EQUIPES NO SELECT
 
-// Carregar equipes no campo de seleção
+function carregarEquipes() {
 
-function carregarEquipes(){
+    equipeSelect.innerHTML = "";
 
+    const opcaoInicial = document.createElement("option");
 
-let select =
-document.getElementById("equipe");
+    opcaoInicial.value = "";
+    opcaoInicial.textContent = equipes.length
+        ? "Selecione uma equipe"
+        : "Nenhuma equipe cadastrada";
 
+    equipeSelect.appendChild(opcaoInicial);
 
-select.innerHTML = "";
+    equipes.forEach(e => {
 
+        const opcao = document.createElement("option");
 
-equipes.forEach(e=>{
+        opcao.value = e.nome;
+        opcao.textContent = e.nome;
 
+        equipeSelect.appendChild(opcao);
 
-select.innerHTML += `
-
-<option value="${e.nome}">
-
-${e.nome}
-
-</option>
-
-`;
-
-
-});
-
+    });
 
 }
 
 
+// ATUALIZAR BOTÃO
 
-// Salvar jogador
+function atualizarBotao() {
 
-function salvarJogador(){
+    btnSalvar.disabled =
+        !equipesCarregadas ||
+        !jogadoresCarregados ||
+        equipes.length === 0;
 
-
-let jogador = {
-
-
-nome:
-document.getElementById("nome").value,
-
-
-nick:
-document.getElementById("nick").value,
+}
 
 
-equipe:
-document.getElementById("equipe").value
+// MIGRAR JOGADORES ANTIGOS DO LOCALSTORAGE
 
+async function migrarJogadoresAntigos() {
+
+    if (migrando) return;
+
+    if (localStorage.getItem("vcc_jogadores_migrados") === "sim") {
+        return;
+    }
+
+    let antigos = [];
+
+    try {
+
+        antigos = JSON.parse(
+            localStorage.getItem("jogadores")
+        ) || [];
+
+    } catch (erro) {
+
+        antigos = [];
+
+    }
+
+    if (!antigos.length) {
+
+        localStorage.setItem("vcc_jogadores_migrados", "sim");
+        return;
+
+    }
+
+    migrando = true;
+
+    try {
+
+        for (const j of antigos) {
+
+            const jogador = {
+                nome: j.nome || "",
+                nick: j.nick || "",
+                equipe: j.equipe || "",
+                kills: Number(j.kills) || 0,
+                assistencias: Number(j.assistencias) || 0,
+                mortes: Number(j.mortes) || 0,
+                mvps: Number(j.mvps) || 0,
+                partidas: Number(j.partidas) || 0,
+                vitorias: Number(j.vitorias) || 0,
+                derrotas: Number(j.derrotas) || 0
+            };
+
+            await addDoc(
+                collection(db, "jogadores"),
+                jogador
+            );
+
+        }
+
+        localStorage.setItem("vcc_jogadores_migrados", "sim");
+
+        status.textContent = "Jogadores antigos importados com sucesso!";
+
+    } catch (erro) {
+
+        console.error(erro);
+        status.textContent = "Erro ao importar jogadores antigos.";
+
+    } finally {
+
+        migrando = false;
+
+    }
+
+}
+
+
+// CARREGAR JOGADORES DO FIREBASE
+
+onSnapshot(
+    collection(db, "jogadores"),
+
+    async snapshot => {
+
+        if (snapshot.empty) {
+
+            await migrarJogadoresAntigos();
+
+        }
+
+        jogadores = [];
+
+        snapshot.forEach(documento => {
+
+            jogadores.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        jogadoresCarregados = true;
+
+        mostrarJogadores();
+        atualizarBotao();
+
+        if (!migrando) {
+            status.textContent = "Jogadores sincronizados com Firebase.";
+        }
+
+    },
+
+    erro => {
+
+        console.error(erro);
+        status.textContent = "Erro ao carregar jogadores.";
+
+    }
+);
+
+
+// SALVAR JOGADOR
+
+window.salvarJogador = async function() {
+
+    const nome = nomeInput.value.trim();
+    const nick = nickInput.value.trim();
+    const equipe = equipeSelect.value;
+
+    if (!nome || !nick || !equipe) {
+
+        alert("Preencha todos os campos e selecione uma equipe!");
+        return;
+
+    }
+
+    btnSalvar.disabled = true;
+    status.textContent = "Salvando jogador...";
+
+    const jogador = {
+
+        nome: nome,
+        nick: nick,
+        equipe: equipe,
+
+        kills: 0,
+        assistencias: 0,
+        mortes: 0,
+        mvps: 0,
+        partidas: 0,
+        vitorias: 0,
+        derrotas: 0
+
+    };
+
+    try {
+
+        await addDoc(
+            collection(db, "jogadores"),
+            jogador
+        );
+
+        nomeInput.value = "";
+        nickInput.value = "";
+        equipeSelect.value = "";
+
+        status.textContent = "Jogador cadastrado com sucesso!";
+
+    } catch (erro) {
+
+        console.error(erro);
+
+        status.textContent = "Erro ao cadastrar jogador.";
+        alert("Não foi possível salvar. Verifique sua conexão e as permissões do Firebase.");
+
+    } finally {
+
+        atualizarBotao();
+
+    }
 
 };
 
 
+// MOSTRAR JOGADORES
 
-if(!jogador.nome || !jogador.nick){
+function mostrarJogadores() {
 
-alert("Preencha todos os campos!");
+    lista.innerHTML = "";
 
-return;
+    if (jogadores.length === 0) {
 
-}
+        lista.textContent = "Nenhum jogador cadastrado.";
+        return;
 
+    }
 
+    jogadores.forEach(j => {
 
-jogadores.push(jogador);
+        const card = document.createElement("div");
+        card.className = "jogador";
 
+        const nome = document.createElement("strong");
+        nome.textContent = "👤 " + j.nome;
 
+        const nick = document.createElement("p");
+        nick.textContent = "🎮 Nick: " + j.nick;
 
-localStorage.setItem(
+        const equipe = document.createElement("p");
+        equipe.textContent = "🏆 Equipe: " + (j.equipe || "Sem equipe");
 
-"jogadores",
+        const botao = document.createElement("button");
+        botao.className = "excluir";
+        botao.textContent = "Excluir";
 
-JSON.stringify(jogadores)
+        botao.onclick = () => excluirJogador(j.id);
 
-);
+        card.appendChild(nome);
+        card.appendChild(nick);
+        card.appendChild(equipe);
+        card.appendChild(botao);
 
+        lista.appendChild(card);
 
-
-document.getElementById("nome").value="";
-
-document.getElementById("nick").value="";
-
-
-mostrarJogadores();
-
-
-}
-
-
-
-// Mostrar jogadores
-
-function mostrarJogadores(){
-
-
-let lista =
-document.getElementById("lista");
-
-
-lista.innerHTML="";
-
-
-
-jogadores.forEach((j,index)=>{
-
-
-lista.innerHTML += `
-
-
-<div class="jogador">
-
-
-<strong>
-
-👤 ${j.nome}
-
-</strong>
-
-
-<br>
-
-🎮 Nick: ${j.nick}
-
-
-<br>
-
-🏆 Equipe: ${j.equipe}
-
-
-<br><br>
-
-
-<button class="excluir" onclick="excluirJogador(${index})">
-
-Excluir
-
-</button>
-
-
-</div>
-
-
-`;
-
-
-});
-
+    });
 
 }
 
 
+// EXCLUIR JOGADOR
 
-// Excluir
+window.excluirJogador = async function(id) {
 
-function excluirJogador(index){
+    if (!confirm("Deseja realmente excluir este jogador?")) {
+        return;
+    }
 
+    try {
 
-jogadores.splice(index,1);
+        await deleteDoc(
+            doc(db, "jogadores", id)
+        );
 
+        status.textContent = "Jogador excluído com sucesso!";
 
-localStorage.setItem(
+    } catch (erro) {
 
-"jogadores",
+        console.error(erro);
 
-JSON.stringify(jogadores)
+        alert("Não foi possível excluir o jogador.");
+        status.textContent = "Erro ao excluir jogador.";
 
-);
+    }
 
-
-mostrarJogadores();
-
-
-}
-
-
-
-carregarEquipes();
-
-mostrarJogadores();
-
-
+};
 
 </script>
+
+</body>
+</html>

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -8,217 +9,295 @@
 
 <title>Jogadores VCC</title>
 
-
 <style>
 
-body{
-
-font-family:Arial,sans-serif;
-background:#111827;
-color:white;
-padding:20px;
-
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
 }
 
-
-.container{
-
-max-width:900px;
-margin:auto;
-background:#1f2937;
-padding:25px;
-border-radius:15px;
-
+body {
+    background: #111827;
+    color: white;
+    padding: 20px;
+    margin: 0;
 }
 
-
-h1{
-
-text-align:center;
-color:#60a5fa;
-
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #1f2937;
+    padding: 25px;
+    border-radius: 15px;
 }
 
-
-.equipe{
-
-background:#374151;
-padding:20px;
-margin-top:20px;
-border-radius:10px;
-
+h1 {
+    text-align: center;
+    color: #60a5fa;
 }
 
-
-.jogador{
-
-background:#1f2937;
-padding:10px;
-margin-top:8px;
-border-radius:8px;
-
+.equipe {
+    background: #374151;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 10px;
 }
 
-
-.voltar{
-
-display:block;
-margin-top:25px;
-text-align:center;
-background:#2563eb;
-padding:12px;
-border-radius:8px;
-color:white;
-text-decoration:none;
-
+.cabecalho-equipe {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
+.logo-equipe {
+    width: 55px;
+    height: 55px;
+    object-fit: contain;
+}
+
+.jogador {
+    background: #1f2937;
+    padding: 12px;
+    margin-top: 8px;
+    border-radius: 8px;
+}
+
+.voltar {
+    display: block;
+    margin-top: 25px;
+    text-align: center;
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+}
+
+#status {
+    text-align: center;
+    color: #93c5fd;
+}
 
 </style>
 
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h1>👤 Jogadores VCC</h1>
 
+<p id="status">Carregando jogadores...</p>
 
-<div id="listaJogadores">
-
-Carregando jogadores...
-
-</div>
-
+<div id="listaJogadores"></div>
 
 <a class="voltar" href="index.html">
-
 ⬅ Voltar ao início
-
 </a>
 
-
-</div>
-<script>
-
-
-let jogadores =
-JSON.parse(localStorage.getItem("jogadores")) || [];
-
-
-let lista =
-document.getElementById("listaJogadores");
-
-
-
-if(jogadores.length === 0){
-
-
-lista.innerHTML = `
-
-<p>
-
-👤 Nenhum jogador cadastrado.
-
-</p>
-
-`;
-
-
-}else{
-
-
-lista.innerHTML = "";
-
-
-
-// Agrupar por equipe
-
-let equipes = {};
-
-
-
-jogadores.forEach(j=>{
-
-
-if(!equipes[j.equipe]){
-
-equipes[j.equipe] = [];
-
-}
-
-
-equipes[j.equipe].push(j);
-
-
-});
-
-
-
-
-
-for(let equipe in equipes){
-
-
-lista.innerHTML += `
-
-
-<div class="equipe">
-
-
-<h2>
-
-🏆 ${equipe}
-
-</h2>
-
-
 </div>
 
+<script type="module">
 
-`;
+import { db } from "./firebase.js";
 
-
-
-equipes[equipe].forEach(jogador=>{
-
-
-lista.innerHTML += `
-
-
-<div class="jogador">
+import {
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 
-👤 ${jogador.nome}
+const lista = document.getElementById("listaJogadores");
+const status = document.getElementById("status");
 
-<br>
+let jogadores = [];
+let equipes = [];
 
-🎮 ${jogador.nick}
-
-
-</div>
-
-
-`;
+let jogadoresCarregados = false;
+let equipesCarregadas = false;
 
 
-});
+// CARREGAR EQUIPES
 
+onSnapshot(
+    collection(db, "equipes"),
+
+    snapshot => {
+
+        equipes = [];
+
+        snapshot.forEach(documento => {
+
+            equipes.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        equipesCarregadas = true;
+
+        mostrarJogadores();
+
+    },
+
+    erro => {
+
+        console.error(erro);
+        status.textContent = "Erro ao carregar equipes.";
+
+    }
+);
+
+
+// CARREGAR JOGADORES
+
+onSnapshot(
+    collection(db, "jogadores"),
+
+    snapshot => {
+
+        jogadores = [];
+
+        snapshot.forEach(documento => {
+
+            jogadores.push({
+                id: documento.id,
+                ...documento.data()
+            });
+
+        });
+
+        jogadoresCarregados = true;
+
+        mostrarJogadores();
+
+    },
+
+    erro => {
+
+        console.error(erro);
+        status.textContent = "Erro ao carregar jogadores.";
+
+    }
+);
+
+
+// MOSTRAR JOGADORES AGRUPADOS POR EQUIPE
+
+function mostrarJogadores() {
+
+    if (!equipesCarregadas || !jogadoresCarregados) {
+        return;
+    }
+
+    lista.innerHTML = "";
+
+    if (jogadores.length === 0) {
+
+        lista.textContent = "👤 Nenhum jogador cadastrado.";
+
+        status.textContent = "Página atualizada.";
+
+        return;
+
+    }
+
+    const grupos = {};
+
+    // Criar grupos para as equipes cadastradas
+
+    equipes.forEach(e => {
+
+        grupos[e.nome] = [];
+
+    });
+
+    // Agrupar jogadores
+
+    jogadores.forEach(j => {
+
+        const nomeEquipe = j.equipe || "Sem equipe";
+
+        if (!grupos[nomeEquipe]) {
+            grupos[nomeEquipe] = [];
+        }
+
+        grupos[nomeEquipe].push(j);
+
+    });
+
+
+    // Mostrar cada equipe
+
+    Object.keys(grupos).forEach(nomeEquipe => {
+
+        const membros = grupos[nomeEquipe];
+
+        if (membros.length === 0) {
+            return;
+        }
+
+        const equipeEncontrada = equipes.find(
+            e => e.nome === nomeEquipe
+        );
+
+        const cardEquipe = document.createElement("div");
+        cardEquipe.className = "equipe";
+
+        const cabecalho = document.createElement("div");
+        cabecalho.className = "cabecalho-equipe";
+
+        if (equipeEncontrada && equipeEncontrada.logoUrl) {
+
+            const logo = document.createElement("img");
+
+            logo.src = equipeEncontrada.logoUrl;
+            logo.alt = "Logo " + nomeEquipe;
+            logo.className = "logo-equipe";
+
+            logo.onerror = () => logo.remove();
+
+            cabecalho.appendChild(logo);
+
+        }
+
+        const titulo = document.createElement("h2");
+        titulo.textContent = "🏆 " + nomeEquipe;
+
+        cabecalho.appendChild(titulo);
+        cardEquipe.appendChild(cabecalho);
+
+
+        membros.forEach(jogador => {
+
+            const cardJogador = document.createElement("div");
+
+            cardJogador.className = "jogador";
+
+            const nome = document.createElement("strong");
+            nome.textContent = "👤 " + (jogador.nome || "Jogador");
+
+            const nick = document.createElement("p");
+            nick.textContent = "🎮 " + (jogador.nick || "");
+
+            cardJogador.appendChild(nome);
+            cardJogador.appendChild(nick);
+
+            cardEquipe.appendChild(cardJogador);
+
+        });
+
+        lista.appendChild(cardEquipe);
+
+    });
+
+
+    status.textContent =
+        jogadores.length + " jogador(es) cadastrados • Atualização em tempo real";
 
 }
-
-
-
-}
-
-
-
-</script>
 
 </script>
 
