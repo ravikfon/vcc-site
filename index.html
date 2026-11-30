@@ -3,97 +3,660 @@
 <html lang="pt-BR">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>VCC - Valorant Console Championship</title>
 
-<link rel="stylesheet" href="style.css">
-
 <style>
+
+/* =========================
+   VCC NEON EXPERIENCE
+========================= */
+
+:root {
+    --blue: #087bff;
+    --blue2: #00baff;
+    --blue3: #65d5ff;
+    --dark: #030815;
+    --panel: #0b1930;
+    --text: #f4f9ff;
+    --muted: #a9c4e4;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(ellipse at 50% -10%, #104a91 0%, transparent 45%),
+        radial-gradient(ellipse at 90% 45%, #071c3c 0%, transparent 40%),
+        linear-gradient(180deg, #061329, #020610 80%);
+    overflow-x: hidden;
+}
+
+/* FUNDO ANIMADO */
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    opacity: .35;
+    background-image:
+        radial-gradient(circle, #54c9ff 1px, transparent 1.5px),
+        radial-gradient(circle, #087bff 1px, transparent 1.5px);
+    background-size: 95px 95px, 145px 145px;
+    background-position: 0 0, 40px 60px;
+    animation: estrelas 18s linear infinite;
+}
+
+@keyframes estrelas {
+    from { background-position: 0 0, 40px 60px; }
+    to { background-position: 95px 190px, 185px 350px; }
+}
+
+/* PARTÍCULAS */
+
+.particulas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.particula {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #42c8ff;
+    box-shadow: 0 0 12px #168bff;
+    animation: subir 12s linear infinite;
+    opacity: 0;
+}
+
+.particula:nth-child(1) {
+    left: 10%;
+    animation-delay: 0s;
+}
+
+.particula:nth-child(2) {
+    left: 25%;
+    animation-delay: 3s;
+}
+
+.particula:nth-child(3) {
+    left: 45%;
+    animation-delay: 6s;
+}
+
+.particula:nth-child(4) {
+    left: 70%;
+    animation-delay: 1s;
+}
+
+.particula:nth-child(5) {
+    left: 90%;
+    animation-delay: 5s;
+}
+
+@keyframes subir {
+    0% {
+        transform: translateY(105vh) scale(.5);
+        opacity: 0;
+    }
+    20% { opacity: .8; }
+    80% { opacity: .6; }
+    100% {
+        transform: translateY(-10vh) scale(1.5);
+        opacity: 0;
+    }
+}
+
+/* CABEÇALHO */
+
+.topo {
+    position: relative;
+    padding: 22px 15px;
+    background: linear-gradient(110deg, #04132b, #0a3470, #04132b);
+    border-bottom: 2px solid #087bff;
+    box-shadow: 0 5px 30px #087bff55;
+    overflow: hidden;
+}
+
+.topo::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 70%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, #ffffff12, transparent);
+    transform: skewX(-25deg);
+    animation: reflexo 7s ease-in-out infinite;
+}
+
+@keyframes reflexo {
+    0%, 60% { left: -100%; }
+    100% { left: 150%; }
+}
+
+.logo {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    position: relative;
+    z-index: 1;
+}
+
+.logo img {
+    width: 68px;
+    height: 68px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 10px #168bff);
+    animation: logoPulso 3s ease-in-out infinite;
+}
+
+@keyframes logoPulso {
+    0%, 100% {
+        filter: drop-shadow(0 0 7px #168bff);
+    }
+    50% {
+        filter: drop-shadow(0 0 22px #00baff);
+    }
+}
+
+.logo h1 {
+    margin: 0;
+    font-size: 39px;
+    font-weight: 900;
+    letter-spacing: 5px;
+    color: white;
+    text-shadow: 0 0 12px #168bff, 0 0 30px #087bff;
+}
+
+.logo p {
+    margin: 4px 0 0;
+    color: #82d8ff;
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+/* MENU */
+
+.menu {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 16px 10px;
+    background: #061124;
+    border-bottom: 1px solid #087bff66;
+}
+
+.menu a {
+    color: #dceeff;
+    text-decoration: none;
+    background: linear-gradient(145deg, #102b50, #091a32);
+    border: 1px solid #176ac5;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: bold;
+    transition: .25s;
+}
+
+.menu a:hover {
+    color: white;
+    background: linear-gradient(135deg, #087bff, #00baff);
+    border-color: #7ce0ff;
+    box-shadow: 0 0 18px #087bffbb;
+    transform: translateY(-3px);
+}
+
+/* BANNER */
+
+.hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    text-align: center;
+    padding: 95px 20px;
+    margin: 28px auto;
+    max-width: 1250px;
+    min-height: 390px;
+    border: 1px solid #168bff;
+    border-radius: 18px;
+    background:
+        radial-gradient(ellipse at 50% 110%, #087bff99, transparent 55%),
+        radial-gradient(ellipse at 85% 15%, #00baff44, transparent 40%),
+        linear-gradient(115deg, #06142b, #0d3670, #06142b);
+    box-shadow: 0 0 30px #087bff44, inset 0 0 50px #087bff22;
+}
+
+.hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: .3;
+    background: repeating-linear-gradient(
+        120deg,
+        transparent 0 45px,
+        #48bdff12 46px 48px
+    );
+    animation: linhas 12s linear infinite;
+}
+
+@keyframes linhas {
+    from { background-position: 0 0; }
+    to { background-position: 200px 0; }
+}
+
+.hero h2 {
+    font-size: clamp(26px, 5vw, 45px);
+    line-height: 1.2;
+    margin: 0 0 17px;
+    text-shadow: 0 0 15px #168bff, 0 0 35px #087bff;
+    animation: entrada .9s ease both;
+}
+
+.hero p {
+    font-size: 19px;
+    color: #b9e6ff;
+    letter-spacing: 3px;
+    margin-bottom: 32px;
+    animation: entrada 1.2s ease both;
+}
+
+@keyframes entrada {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ADAGA ESTILIZADA */
+
+.adaga {
+    position: absolute;
+    width: 125px;
+    height: 10px;
+    top: 35%;
+    left: -180px;
+    z-index: 0;
+    transform: rotate(-25deg);
+    background: linear-gradient(90deg, transparent, #00baff, #d7f7ff);
+    box-shadow: 0 0 12px #00baff, 0 0 25px #087bff;
+    border-radius: 50%;
+    animation: adagaVoo 8s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.adaga::before {
+    content: "";
+    position: absolute;
+    right: 5px;
+    top: -7px;
+    width: 25px;
+    height: 24px;
+    background: linear-gradient(135deg, #dffaff, #087bff);
+    clip-path: polygon(0 50%, 100% 0, 75% 50%, 100% 100%);
+    filter: drop-shadow(0 0 7px #00baff);
+}
+
+.adaga::after {
+    content: "";
+    position: absolute;
+    left: -50px;
+    top: 4px;
+    width: 65px;
+    height: 2px;
+    background: #8be7ff;
+    box-shadow: 0 0 12px #00baff;
+}
+
+@keyframes adagaVoo {
+    0%, 12% {
+        left: -180px;
+        opacity: 0;
+    }
+    18% { opacity: .9; }
+    40% {
+        left: 110%;
+        opacity: 0;
+    }
+    100% {
+        left: 110%;
+        opacity: 0;
+    }
+}
+
+/* GRANADA ESTILIZADA */
+
+.granada {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 40% 40% 45% 45%;
+    background: radial-gradient(circle at 30% 25%, #c8f8ff, #00aaff 35%, #064aa9 85%);
+    box-shadow: 0 0 12px #00baff, 0 0 25px #087bff;
+    top: 55%;
+    right: -60px;
+    z-index: 1;
+    animation: granadaVoo 9s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.granada::before {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 6px;
+    background: #9deaff;
+    border-radius: 3px;
+    top: -4px;
+    left: 9px;
+}
+
+@keyframes granadaVoo {
+    0%, 35% {
+        right: -60px;
+        opacity: 0;
+        transform: rotate(0deg);
+    }
+    42% {
+        right: 35%;
+        opacity: 1;
+        transform: rotate(180deg);
+    }
+    48% {
+        right: 35%;
+        opacity: 0;
+        transform: scale(1.4) rotate(360deg);
+    }
+    100% {
+        right: 35%;
+        opacity: 0;
+    }
+}
+
+/* EXPLOSÃO */
+
+.explosao {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    top: 55%;
+    right: 35%;
+    z-index: 0;
+    border-radius: 50%;
+    background: #9beaff;
+    box-shadow:
+        0 0 15px #00baff,
+        0 0 35px #087bff,
+        0 0 65px #006eff;
+    opacity: 0;
+    animation: explodir 9s ease-out infinite;
+    pointer-events: none;
+}
+
+@keyframes explodir {
+    0%, 47% {
+        opacity: 0;
+        transform: scale(.1);
+    }
+    49% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    54% {
+        opacity: .9;
+        transform: scale(8);
+    }
+    58%, 100% {
+        opacity: 0;
+        transform: scale(10);
+    }
+}
+
+/* BOTÕES */
+
+.botao {
+    display: inline-block;
+    padding: 15px 23px;
+    border-radius: 9px;
+    background: linear-gradient(120deg, #006eff, #00baff);
+    color: white !important;
+    font-weight: 900;
+    font-size: 13px;
+    text-decoration: none;
+    border: 1px solid #8ce4ff;
+    box-shadow: 0 0 15px #087bff88;
+    transition: .25s;
+}
+
+.botao:hover {
+    transform: translateY(-3px) scale(1.03);
+    box-shadow: 0 0 30px #00baffcc;
+    filter: brightness(1.2);
+}
+
+/* CARDS */
+
+.card {
+    position: relative;
+    overflow: hidden;
+    max-width: 1100px;
+    margin: 27px auto;
+    padding: 25px;
+    border-radius: 15px;
+    background: linear-gradient(145deg, #102542, #081426);
+    border: 1px solid #1769c5;
+    box-shadow: 0 0 18px #006eff22;
+    transition: transform .3s, box-shadow .3s, border-color .3s;
+}
+
+.card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #4bd0ff, transparent);
+    animation: luzCard 7s linear infinite;
+}
+
+@keyframes luzCard {
+    0%, 45% { left: -100%; }
+    80%, 100% { left: 150%; }
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    border-color: #39baff;
+    box-shadow: 0 0 25px #087bff44;
+}
+
+.card h2 {
+    margin-top: 0;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #267fdc66;
+    color: #65c5ff;
+    font-size: 21px;
+    text-shadow: 0 0 10px #087bff66;
+}
+
+.card > p {
+    color: var(--muted);
+}
+
+/* PARTIDAS */
+
+.partida-home {
+    background: linear-gradient(120deg, #102e54, #0a192e);
+    padding: 17px;
+    border-radius: 11px;
+    margin-bottom: 13px;
+    color: white;
+    border: 1px solid #1769c5;
+    box-shadow: 0 0 12px #087bff18;
+    transition: .25s;
+    animation: entrada .5s ease both;
+}
+
+.partida-home:hover {
+    transform: translateX(5px);
+    border-color: #45c5ff;
+    box-shadow: 0 0 18px #087bff66;
+}
+
+.partida-home strong {
+    font-size: 16px;
+    color: white;
+}
+
+.partida-data {
+    margin-top: 10px;
+    color: #9bc9f5;
+    font-size: 13px;
+}
+
+.partida-home p {
+    color: #65c5ff;
+    font-size: 13px;
+    margin-bottom: 0;
+}
+
+/* LOGOS */
 
 .logo-time {
     width: 35px;
     height: 35px;
     object-fit: contain;
     vertical-align: middle;
-    margin: 0 8px;
+    margin: 0 7px;
+    filter: drop-shadow(0 0 5px #168bff66);
 }
 
-.partida-home {
-    background: #f1f1f1;
-    padding: 15px;
-    border-radius: 8px;
-    margin-bottom: 12px;
-    color: #111;
-}
+/* CLASSIFICAÇÃO */
 
-.partida-home strong {
-    font-size: 16px;
-}
-
-.partida-data {
-    margin-top: 10px;
-    color: #555;
+#ranking {
+    padding-left: 25px;
 }
 
 #ranking li {
     margin-bottom: 12px;
+    padding: 13px;
+    border-radius: 9px;
+    background: #102849;
+    border: 1px solid #1769c555;
+    color: #eaf5ff;
+    transition: .25s;
+}
+
+#ranking li:hover {
+    background: #153966;
+    border-color: #38baff;
+    transform: translateX(5px);
+}
+
+#ranking li strong {
+    color: white;
+}
+
+#ranking li div {
+    color: #56bdff;
+    font-size: 13px;
+    margin-top: 7px;
+    font-weight: bold;
 }
 
 #statusInicio {
     text-align: center;
     font-size: 13px;
-    color: #60a5fa;
+    color: #60c5ff;
 }
 
+/* PLAYOFFS */
+
 .playoff-home {
-    background: #f1f1f1;
-    color: #111;
-    padding: 14px;
-    border-radius: 8px;
-    margin-bottom: 12px;
+    background: linear-gradient(135deg, #102b50, #09182d);
+    color: white;
+    padding: 17px;
+    border-radius: 11px;
+    margin-bottom: 13px;
     text-align: center;
+    border: 1px solid #1769c5;
+    box-shadow: 0 0 12px #087bff22;
+    transition: .25s;
+    animation: entrada .5s ease both;
+}
+
+.playoff-home:hover {
+    transform: scale(1.015);
+    border-color: #51caff;
+    box-shadow: 0 0 22px #087bff66;
 }
 
 .playoff-home strong {
     display: block;
-    margin-bottom: 8px;
-    color: #1d4ed8;
+    margin-bottom: 10px;
+    color: #58c4ff;
+    font-size: 15px;
 }
 
 .playoff-home .confronto {
     font-weight: bold;
     font-size: 16px;
+    color: white;
 }
 
 .playoff-home .resultado {
     margin-top: 8px;
-    color: #444;
+    color: #9bc9f5;
     font-size: 13px;
 }
 
 .playoff-home .placar-mapas {
-    font-size: 25px;
+    font-size: 27px;
     font-weight: bold;
-    color: #d97706;
+    color: #51c6ff;
     margin-top: 12px;
+    text-shadow: 0 0 12px #087bff99;
 }
 
 .playoff-home .vencedor {
-    color: #15803d;
+    color: #5dffa3;
     font-weight: bold;
     margin-top: 8px;
 }
 
 .playoff-home .detalhes-mapas {
-    background: #e5e7eb;
+    background: #081629;
+    border: 1px solid #1769c555;
     border-radius: 8px;
     padding: 10px;
     margin-top: 12px;
     font-size: 13px;
-    color: #374151;
+    color: #c2ddf8;
 }
 
 .playoff-home .detalhes-mapas p {
@@ -102,6 +665,170 @@
 
 .playoff-home.final {
     border: 2px solid #eab308;
+    box-shadow: 0 0 20px #eab30844;
+}
+
+.playoff-home.final strong {
+    color: #ffd75e;
+}
+
+.logo-confronto {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.logo-confronto img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+/* CAMPEÃO */
+
+.campeao-destaque {
+    padding: 25px;
+    background: linear-gradient(120deg, #33260a, #10274a, #33260a);
+    border: 2px solid #eab308;
+    border-radius: 13px;
+    text-align: center;
+    box-shadow: 0 0 25px #eab30844;
+    animation: campeaoLuz 2s ease-in-out infinite alternate;
+}
+
+@keyframes campeaoLuz {
+    from { box-shadow: 0 0 10px #eab30833; }
+    to { box-shadow: 0 0 30px #eab30888; }
+}
+
+.campeao-destaque strong {
+    display: block;
+    color: #ffdf6b;
+    font-size: 20px;
+    margin-bottom: 12px;
+}
+
+.campeao-destaque .confronto {
+    font-size: 21px;
+    font-weight: bold;
+}
+
+/* RODAPÉ */
+
+footer {
+    margin-top: 45px;
+    padding: 27px 15px;
+    text-align: center;
+    background: #040b18;
+    border-top: 1px solid #087bff88;
+    color: #83bce9;
+    font-size: 12px;
+}
+
+/* ENTRADA DOS CARDS */
+
+.reveal {
+    opacity: 0;
+    transform: translateY(25px);
+    transition: opacity .7s ease, transform .7s ease;
+}
+
+.reveal.visivel {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* CELULAR */
+
+@media (max-width: 700px) {
+
+    .topo {
+        padding: 16px 10px;
+    }
+
+    .logo img {
+        width: 52px;
+        height: 52px;
+    }
+
+    .logo h1 {
+        font-size: 29px;
+    }
+
+    .logo p {
+        font-size: 9px;
+        letter-spacing: 1px;
+    }
+
+    .menu {
+        gap: 7px;
+        padding: 12px 8px;
+    }
+
+    .menu a {
+        padding: 10px 11px;
+        font-size: 12px;
+    }
+
+    .hero {
+        margin: 15px 10px;
+        padding: 65px 15px;
+        min-height: 330px;
+    }
+
+    .hero p {
+        font-size: 15px;
+        letter-spacing: 2px;
+    }
+
+    .adaga {
+        top: 18%;
+        transform: rotate(-25deg) scale(.7);
+    }
+
+    .granada {
+        top: 70%;
+    }
+
+    .explosao {
+        top: 70%;
+    }
+
+    .card {
+        margin: 16px 10px;
+        padding: 18px 14px;
+    }
+
+    .card h2 {
+        font-size: 19px;
+    }
+
+    .partida-home strong {
+        font-size: 14px;
+    }
+
+    .logo-time {
+        width: 28px;
+        height: 28px;
+        margin: 0 4px;
+    }
+
+}
+
+/* REDUZIR ANIMAÇÕES SE O DISPOSITIVO PEDIR */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 
 </style>
@@ -109,6 +836,14 @@
 </head>
 
 <body>
+
+<div class="particulas" aria-hidden="true">
+    <span class="particula"></span>
+    <span class="particula"></span>
+    <span class="particula"></span>
+    <span class="particula"></span>
+    <span class="particula"></span>
+</div>
 
 <header class="topo">
 
@@ -125,7 +860,6 @@
 
 </header>
 
-
 <nav class="menu">
 
 <a href="index.html">🏠 Início</a>
@@ -139,12 +873,15 @@
 
 </nav>
 
-
 <section class="hero">
+
+<div class="adaga" aria-hidden="true"></div>
+<div class="granada" aria-hidden="true"></div>
+<div class="explosao" aria-hidden="true"></div>
 
 <h2>🏆 A Liga Oficial do VALORANT Console</h2>
 
-<p>Compita. Evolua. Conquiste.</p>
+<p>COMPITA. EVOLUA. CONQUISTE.</p>
 
 <a class="botao" href="partidas-publico.html">
 VER PRÓXIMAS PARTIDAS
@@ -152,8 +889,7 @@ VER PRÓXIMAS PARTIDAS
 
 </section>
 
-
-<section class="card">
+<section class="card reveal">
 
 <h2>📅 Próximas Partidas</h2>
 
@@ -163,8 +899,7 @@ Carregando partidas...
 
 </section>
 
-
-<section class="card">
+<section class="card reveal">
 
 <h2>🏆 Classificação Atual</h2>
 
@@ -180,8 +915,7 @@ VER CLASSIFICAÇÃO COMPLETA
 
 </section>
 
-
-<section class="card">
+<section class="card reveal">
 
 <h2>🌳 Playoffs</h2>
 
@@ -192,33 +926,29 @@ Carregando playoffs...
 <br>
 
 <a class="botao" href="playoffs-publico.html">
-Ver Playoffs
+VER PLAYOFFS
 </a>
 
 </section>
 
-
-<section class="card">
+<section class="card reveal">
 
 <h2>👥 Equipes Participantes</h2>
 
 <p>Confira as equipes inscritas no VCC.</p>
 
 <a class="botao" href="equipes-publico.html">
-Ver Equipes
+VER EQUIPES
 </a>
 
 </section>
 
-
 <footer>
-
-© 2026 VCC - VALORANT Console Championship
-
+© 2026 VCC - VALORANT CONSOLE CHAMPIONSHIP
 </footer>
 
 
-<!-- FIREBASE: PARTIDAS, CLASSIFICAÇÃO E PLAYOFFS -->
+<!-- FIREBASE -->
 
 <script type="module">
 
@@ -257,7 +987,12 @@ let partidasCarregadas = false;
 
 function buscarEquipe(nome) {
 
-    return equipes.find(e => e.nome === nome);
+    if (!nome) return undefined;
+
+    return equipes.find(e =>
+        String(e.nome || "").trim().toLowerCase() ===
+        String(nome).trim().toLowerCase()
+    );
 
 }
 
@@ -277,6 +1012,40 @@ function adicionarLogo(container, equipe) {
     img.onerror = () => img.remove();
 
     container.appendChild(img);
+
+}
+
+
+// MOSTRAR EQUIPE COM LOGO
+
+function adicionarEquipeConfronto(container, nome) {
+
+    const grupo = document.createElement("span");
+
+    grupo.className = "logo-confronto";
+
+    const equipe = buscarEquipe(nome);
+
+    if (equipe && equipe.logoUrl) {
+
+        const img = document.createElement("img");
+
+        img.src = equipe.logoUrl;
+        img.alt = "Logo " + nome;
+
+        img.onerror = () => img.remove();
+
+        grupo.appendChild(img);
+
+    }
+
+    const texto = document.createElement("span");
+
+    texto.textContent = nome || "Aguardando";
+
+    grupo.appendChild(texto);
+
+    container.appendChild(grupo);
 
 }
 
@@ -331,13 +1100,10 @@ function mostrarPartidas() {
 
         const confronto = document.createElement("strong");
 
+        adicionarLogo(confronto, buscarEquipe(partida.time1));
+
         const time1 = document.createElement("span");
         time1.textContent = partida.time1 || "Equipe 1";
-
-        const time2 = document.createElement("span");
-        time2.textContent = partida.time2 || "Equipe 2";
-
-        adicionarLogo(confronto, buscarEquipe(partida.time1));
 
         confronto.appendChild(time1);
 
@@ -347,6 +1113,9 @@ function mostrarPartidas() {
         confronto.appendChild(versus);
 
         adicionarLogo(confronto, buscarEquipe(partida.time2));
+
+        const time2 = document.createElement("span");
+        time2.textContent = partida.time2 || "Equipe 2";
 
         confronto.appendChild(time2);
 
@@ -602,7 +1371,7 @@ onSnapshot(
 );
 
 
-// PLAYOFFS: FIREBASE EM TEMPO REAL
+// PLAYOFFS
 
 function mostrarPlayoffs(playoffs) {
 
@@ -645,10 +1414,14 @@ function mostrarPlayoffs(playoffs) {
         const confronto = document.createElement("div");
         confronto.className = "confronto";
 
-        confronto.textContent =
-            (jogo.time1 || "Aguardando") +
-            " 🆚 " +
-            (jogo.time2 || "Aguardando");
+        adicionarEquipeConfronto(confronto, jogo.time1);
+
+        const versus = document.createElement("span");
+        versus.textContent = " 🆚 ";
+
+        confronto.appendChild(versus);
+
+        adicionarEquipeConfronto(confronto, jogo.time2);
 
         card.appendChild(nomeFase);
         card.appendChild(confronto);
@@ -747,7 +1520,7 @@ function mostrarPlayoffs(playoffs) {
 
         const campeao = document.createElement("div");
 
-        campeao.className = "playoff-home final";
+        campeao.className = "playoff-home final campeao-destaque";
 
         const tituloCampeao = document.createElement("strong");
 
@@ -757,7 +1530,10 @@ function mostrarPlayoffs(playoffs) {
 
         nomeCampeao.className = "confronto";
 
-        nomeCampeao.textContent = playoffs.final.vencedor;
+        adicionarEquipeConfronto(
+            nomeCampeao,
+            playoffs.final.vencedor
+        );
 
         campeao.appendChild(tituloCampeao);
         campeao.appendChild(nomeCampeao);
@@ -801,8 +1577,45 @@ onSnapshot(
 
 </script>
 
+<script>
 
-<script src="script.js"></script>
+/* ANIMAÇÃO DE ENTRADA AO ROLAR A PÁGINA */
+
+const elementos = document.querySelectorAll(".reveal");
+
+if ("IntersectionObserver" in window) {
+
+    const observador = new IntersectionObserver((entradas) => {
+
+        entradas.forEach(entrada => {
+
+            if (entrada.isIntersecting) {
+
+                entrada.target.classList.add("visivel");
+
+                observador.unobserve(entrada.target);
+
+            }
+
+        });
+
+    }, {
+        threshold: 0.12
+    });
+
+    elementos.forEach(elemento => {
+        observador.observe(elemento);
+    });
+
+} else {
+
+    elementos.forEach(elemento => {
+        elemento.classList.add("visivel");
+    });
+
+}
+
+</script>
 
 </body>
 </html>
