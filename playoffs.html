@@ -120,17 +120,13 @@ button:disabled {
 import { auth, db } from "./firebase.js";
 
 import {
-    onAuthStateChanged,
-    signOut
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-
-import {
     collection,
     onSnapshot,
     doc,
     setDoc,
     deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
 
 const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2";
 
@@ -148,38 +144,70 @@ let playoffs = {};
 let equipesCarregadas = false;
 let partidasCarregadas = false;
 let sistemaIniciado = false;
+let acessoAutorizado = false;
 
 
 // VERIFICAR ACESSO ADMINISTRATIVO
 
-onAuthStateChanged(auth, async usuario => {
+async function verificarAcesso() {
 
-    if (!usuario || usuario.uid !== ADMIN_UID) {
+    try {
 
-        status.textContent = "Acesso não autorizado.";
+        // Aguarda o Firebase recuperar a sessão salva
+        await auth.authStateReady();
 
-        if (usuario) {
-            await signOut(auth);
+        const usuario = auth.currentUser;
+
+        document.body.style.visibility = "visible";
+
+        if (!usuario) {
+
+            status.textContent =
+                "Sessão não encontrada. Entre novamente pelo painel administrativo.";
+
+            btnGerar.disabled = true;
+            btnLimpar.disabled = true;
+
+            return;
         }
 
-        window.location.href = "admin.html";
-        return;
+        if (usuario.uid !== ADMIN_UID) {
+
+            status.textContent =
+                "Esta conta não tem permissão de administrador.";
+
+            btnGerar.disabled = true;
+            btnLimpar.disabled = true;
+
+            return;
+        }
+
+        acessoAutorizado = true;
+
+        status.textContent = "Conectado ao Firebase";
+
+        iniciarSistema();
+
+    } catch (erro) {
+
+        console.error("Erro ao verificar acesso:", erro);
+
+        document.body.style.visibility = "visible";
+
+        status.textContent = "Erro ao verificar sua sessão.";
+
     }
 
-    document.body.style.visibility = "visible";
+}
 
-    status.textContent = "Conectado ao Firebase";
-
-    iniciarSistema();
-
-});
+verificarAcesso();
 
 
 // INICIAR SISTEMA
 
 function iniciarSistema() {
 
-    if (sistemaIniciado) return;
+    if (sistemaIniciado || !acessoAutorizado) return;
 
     sistemaIniciado = true;
 
@@ -285,7 +313,8 @@ function observarPlayoffs() {
 
             mostrar();
 
-            status.textContent = "Playoffs sincronizados com Firebase";
+            status.textContent =
+                "Playoffs sincronizados com Firebase";
 
         },
 
@@ -300,9 +329,11 @@ function observarPlayoffs() {
 }
 
 
-// LIBERAR BOTÃO DE GERAÇÃO
+// LIBERAR BOTÕES
 
 function liberarGeracao() {
+
+    if (!acessoAutorizado) return;
 
     if (!equipesCarregadas || !partidasCarregadas) {
         return;
@@ -407,6 +438,11 @@ function calcularClassificacao() {
 
 async function gerarPlayoffs() {
 
+    if (!acessoAutorizado) {
+        alert("Acesso administrativo necessário.");
+        return;
+    }
+
     if (!equipesCarregadas || !partidasCarregadas) {
         alert("Aguarde o carregamento dos dados.");
         return;
@@ -481,7 +517,7 @@ async function gerarPlayoffs() {
 
     } finally {
 
-        btnGerar.disabled = false;
+        liberarGeracao();
 
     }
 
@@ -503,7 +539,28 @@ function abrirSerie(fase) {
 
     localStorage.setItem("serieAtual", fase);
 
-    window.location = "serie.html";
+    window.location.href = "serie.html";
+
+}
+
+
+// ESCAPAR TEXTO HTML
+
+function escaparHTML(valor) {
+
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => {
+
+        const entidades = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entidades[caractere];
+
+    });
 
 }
 
@@ -515,146 +572,100 @@ function mostrar() {
     chave.innerHTML = "";
 
     if (!playoffs.playoff1) {
-        chave.innerHTML = "<p class='aguardando'>Nenhuma chave de playoffs foi gerada.</p>";
+
+        chave.innerHTML =
+            "<p class='aguardando'>Nenhuma chave de playoffs foi gerada.</p>";
+
         return;
     }
 
-    chave.innerHTML += `
+    const fases = [
 
-        <div class="jogo">
+        {
+            id: "playoff1",
+            nome: "🔥 Playoff 1"
+        },
 
-            <div class="fase">🔥 Playoff 1</div>
+        {
+            id: "playoff2",
+            nome: "🔥 Playoff 2"
+        },
 
-            <div class="time">
-                ${playoffs.playoff1.time1}
-                🆚
-                ${playoffs.playoff1.time2}
+        {
+            id: "playoff3",
+            nome: "🔥 Playoff 3"
+        },
+
+        {
+            id: "semi",
+            nome: "⚔️ Semifinal"
+        },
+
+        {
+            id: "final",
+            nome: "🏆 FINAL MD5",
+            final: true
+        }
+
+    ];
+
+    fases.forEach(fase => {
+
+        const confronto = playoffs[fase.id] || {};
+
+        const time1 = escaparHTML(confronto.time1 || "Aguardando");
+        const time2 = escaparHTML(confronto.time2 || "Aguardando");
+
+        const vencedor = escaparHTML(confronto.vencedor || "");
+
+        const resultado = vencedor
+            ? "🏆 Vencedor: " + vencedor
+            : "Aguardando resultado";
+
+        const classe = fase.final ? "jogo final" : "jogo";
+
+        chave.innerHTML += `
+
+            <div class="${classe}">
+
+                <div class="fase">${fase.nome}</div>
+
+                <div class="time">
+                    ${time1}
+                    🆚
+                    ${time2}
+                </div>
+
+                <p class="aguardando">
+                    ${resultado}
+                </p>
+
+                <button
+                    id="abrir-${fase.id}"
+                    ${!confronto.time1 || !confronto.time2 ? "disabled" : ""}
+                >
+                    🎮 Administrar Série
+                </button>
+
             </div>
 
-            <p class="aguardando">
-                ${playoffs.playoff1.vencedor
-                    ? "🏆 Vencedor: " + playoffs.playoff1.vencedor
-                    : "Aguardando resultado"}
-            </p>
+        `;
 
-            <button id="abrir-playoff1">
-                🎮 Administrar Série
-            </button>
-
-        </div>
+    });
 
 
-        <div class="jogo">
+    fases.forEach(fase => {
 
-            <div class="fase">🔥 Playoff 2</div>
+        const botao = document.getElementById("abrir-" + fase.id);
 
-            <div class="time">
-                ${playoffs.playoff2.time1}
-                🆚
-                ${playoffs.playoff2.time2}
-            </div>
+        botao.addEventListener("click", () => {
+            abrirSerie(fase.id);
+        });
 
-            <p class="aguardando">
-                ${playoffs.playoff2.vencedor
-                    ? "🏆 Vencedor: " + playoffs.playoff2.vencedor
-                    : "Aguardando resultado"}
-            </p>
-
-            <button id="abrir-playoff2">
-                🎮 Administrar Série
-            </button>
-
-        </div>
+    });
 
 
-        <div class="jogo">
-
-            <div class="fase">🔥 Playoff 3</div>
-
-            <div class="time">
-                ${playoffs.playoff3.time1 || "Aguardando"}
-                🆚
-                ${playoffs.playoff3.time2 || "Aguardando"}
-            </div>
-
-            <p class="aguardando">
-                ${playoffs.playoff3.vencedor
-                    ? "🏆 Vencedor: " + playoffs.playoff3.vencedor
-                    : "Aguardando resultado"}
-            </p>
-
-            <button id="abrir-playoff3">
-                🎮 Administrar Série
-            </button>
-
-        </div>
-
-
-        <div class="jogo">
-
-            <div class="fase">⚔️ Semifinal</div>
-
-            <div class="time">
-                ${playoffs.semi.time1}
-                🆚
-                ${playoffs.semi.time2 || "Aguardando"}
-            </div>
-
-            <p class="aguardando">
-                ${playoffs.semi.vencedor
-                    ? "🏆 Vencedor: " + playoffs.semi.vencedor
-                    : "Aguardando resultado"}
-            </p>
-
-            <button id="abrir-semi">
-                🎮 Administrar Série
-            </button>
-
-        </div>
-
-
-        <div class="jogo final">
-
-            <div class="fase">🏆 FINAL MD5</div>
-
-            <div class="time">
-                ${playoffs.final.time1}
-                🆚
-                ${playoffs.final.time2 || "Aguardando"}
-            </div>
-
-            <p class="aguardando">
-                ${playoffs.final.vencedor
-                    ? "🏆 Vencedor: " + playoffs.final.vencedor
-                    : "Aguardando resultado"}
-            </p>
-
-            <button id="abrir-final">
-                🎮 Administrar Série
-            </button>
-
-        </div>
-
-    `;
-
-
-    document.getElementById("abrir-playoff1")
-        .addEventListener("click", () => abrirSerie("playoff1"));
-
-    document.getElementById("abrir-playoff2")
-        .addEventListener("click", () => abrirSerie("playoff2"));
-
-    document.getElementById("abrir-playoff3")
-        .addEventListener("click", () => abrirSerie("playoff3"));
-
-    document.getElementById("abrir-semi")
-        .addEventListener("click", () => abrirSerie("semi"));
-
-    document.getElementById("abrir-final")
-        .addEventListener("click", () => abrirSerie("final"));
-
-
-    if (playoffs.final.vencedor) {
+    if (playoffs.final && playoffs.final.vencedor) {
 
         chave.innerHTML += `
 
@@ -664,7 +675,7 @@ function mostrar() {
 
                 <br><br>
 
-                ${playoffs.final.vencedor}
+                ${escaparHTML(playoffs.final.vencedor)}
 
             </div>
 
@@ -678,6 +689,11 @@ function mostrar() {
 // LIMPAR PLAYOFFS
 
 async function limparPlayoffs() {
+
+    if (!acessoAutorizado) {
+        alert("Acesso administrativo necessário.");
+        return;
+    }
 
     const confirmar = confirm(
         "Tem certeza que deseja apagar todos os playoffs?"
@@ -707,7 +723,7 @@ async function limparPlayoffs() {
 
     } finally {
 
-        btnLimpar.disabled = false;
+        liberarGeracao();
 
     }
 
