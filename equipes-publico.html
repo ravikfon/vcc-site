@@ -1,66 +1,49 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Equipes VCC</title>
 
-
 <style>
+*{box-sizing:border-box}
 
 body{
-
 font-family:Arial,sans-serif;
 background:#111827;
 color:white;
 padding:20px;
-
+margin:0;
 }
 
-
 .container{
-
 max-width:900px;
 margin:auto;
 background:#1f2937;
 padding:25px;
 border-radius:15px;
-
 }
-
 
 h1{
-
 text-align:center;
 color:#60a5fa;
-
 }
 
-
 .equipe{
-
 background:#374151;
 padding:20px;
 margin-top:15px;
 border-radius:10px;
 text-align:center;
-
 }
-
 
 .nome{
-
 font-size:22px;
 font-weight:bold;
-
 }
 
-
 .voltar{
-
 display:block;
 margin-top:25px;
 text-align:center;
@@ -69,142 +52,85 @@ padding:12px;
 border-radius:8px;
 color:white;
 text-decoration:none;
-
 }
 
-
+#status{
+text-align:center;
+color:#cbd5e1;
+}
 </style>
-
-
 </head>
-
 
 <body>
 
-
 <div class="container">
-
 
 <h1>👥 Equipes VCC</h1>
 
+<div id="status">Carregando equipes...</div>
 
-<div id="listaEquipes">
+<div id="listaEquipes"></div>
 
-Carregando equipes...
-
-</div>
-
-
-<a class="voltar" href="index.html">
-
-⬅ Voltar ao início
-
-</a>
-
-
-</div>
-<script>
-
-
-let equipes =
-JSON.parse(localStorage.getItem("equipes")) || [];
-
-
-let lista =
-document.getElementById("listaEquipes");
-
-
-
-if(equipes.length === 0){
-
-
-lista.innerHTML = `
-
-<p>
-
-👥 Nenhuma equipe cadastrada.
-
-</p>
-
-`;
-
-
-}else{
-
-
-lista.innerHTML = "";
-
-
-equipes.forEach((equipe,index)=>{
-
-
-let dados =
-JSON.parse(localStorage.getItem("classificacaoFinal")) || [];
-
-
-let stats =
-dados.find(t=>t.nome === equipe.nome);
-
-
-
-lista.innerHTML += `
-
-
-<div class="equipe">
-
-
-<div class="nome">
-
-🏆 ${equipe.nome}
+<a class="voltar" href="index.html">⬅ Voltar ao início</a>
 
 </div>
 
+<script type="module">
+import { db } from "./firebase.js";
 
-<br>
+import {
+collection,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const lista=document.getElementById("listaEquipes");
+const status=document.getElementById("status");
 
-<p>
+onSnapshot(collection(db,"equipes"),snapshot=>{
 
-🎮 Jogos:
-${stats ? stats.jogos : 0}
+lista.replaceChildren();
 
-</p>
+if(snapshot.empty){
+status.textContent="Nenhuma equipe cadastrada.";
+return;
+}
 
+status.textContent="";
 
-<p>
+snapshot.forEach(documento=>{
 
-✅ Vitórias:
-${stats ? stats.vitorias : 0}
+const equipe=documento.data();
 
-</p>
+const card=document.createElement("div");
+card.className="equipe";
 
+const nome=document.createElement("div");
+nome.className="nome";
+nome.textContent="🏆 "+(equipe.nome || "Equipe");
 
-<p>
+card.appendChild(nome);
 
-❌ Derrotas:
-${stats ? stats.derrotas : 0}
+const capitao=document.createElement("p");
+capitao.textContent="👤 Capitão: "+(equipe.capitao || "Não informado");
+card.appendChild(capitao);
 
-</p>
+const regiao=document.createElement("p");
+regiao.textContent="📍 Região: "+(equipe.regiao || "Não informada");
+card.appendChild(regiao);
 
+const contato=document.createElement("p");
+contato.textContent="📞 Contato: "+(equipe.contato || "Não informado");
+card.appendChild(contato);
 
-<p>
-
-🏆 Pontos:
-${stats ? stats.pontos : 0}
-
-</p>
-
-
-</div>
-
-
-`;
-
+lista.appendChild(card);
 
 });
 
-
-}
-
-
+},erro=>{
+console.error(erro);
+status.textContent="Erro ao carregar equipes.";
+});
 </script>
+
+</body>
+</html>

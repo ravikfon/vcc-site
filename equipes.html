@@ -1,21 +1,19 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Cadastro de Equipes - VCC</title>
 
 <style>
-
+*{box-sizing:border-box}
 body{
-font-family:Arial;
+font-family:Arial,sans-serif;
 background:#f1f1f1;
 padding:20px;
+margin:0;
 }
-
 .container{
 background:white;
 padding:20px;
@@ -23,7 +21,6 @@ border-radius:10px;
 max-width:500px;
 margin:auto;
 }
-
 input,button{
 width:100%;
 padding:12px;
@@ -31,227 +28,218 @@ margin:8px 0;
 border-radius:5px;
 border:1px solid #ccc;
 }
-
 button{
 background:#0066ff;
 color:white;
 border:none;
 cursor:pointer;
 }
-
-.editar{
-background:#009900;
-}
-
-.excluir{
-background:red;
-}
-
+.editar{background:#009900}
+.excluir{background:red}
 .equipe{
 background:#eee;
-padding:10px;
+padding:12px;
 margin-top:10px;
 border-radius:5px;
+overflow-wrap:anywhere;
 }
-
+#status{font-size:14px;color:#555}
 </style>
-
 </head>
 
-
 <body>
-
-
 <div class="container">
-
 <h2>🏆 Cadastro de Equipes VCC</h2>
 
-
 <input id="nome" placeholder="Nome da equipe">
-
 <input id="capitao" placeholder="Nome do capitão">
-
 <input id="regiao" placeholder="Região">
-
 <input id="contato" placeholder="Contato">
 
+<button id="btnSalvar" onclick="salvarEquipe()">Salvar Equipe</button>
 
-<button onclick="salvarEquipe()">Salvar Equipe</button>
-
+<p id="status">Conectando ao banco de dados...</p>
 
 <h3>Equipes cadastradas:</h3>
-
 <div id="lista"></div>
-
-
 </div>
 
+<script type="module">
+import { auth, db } from "./firebase.js";  
+  
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  
+import {
+collection,
+addDoc,
+getDocs,
+updateDoc,
+deleteDoc,
+doc,
+serverTimestamp,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const ADMIN_UID = "6k7vqzGsYSahDX63FMAH7CV2dNe2";
 
-<script>
+const colecao = collection(db,"equipes");
 
+let equipes = [];
+let editando = null;
+let usuarioAutorizado = false;
 
-let equipes = JSON.parse(localStorage.getItem("equipes")) || [];
+const lista = document.getElementById("lista");
+const status = document.getElementById("status");
+const botao = document.getElementById("btnSalvar");
 
-let editando = -1;
-
-
-
-function salvarEquipe(){
-
-
-let equipe={
-
-nome:document.getElementById("nome").value,
-
-capitao:document.getElementById("capitao").value,
-
-regiao:document.getElementById("regiao").value,
-
-contato:document.getElementById("contato").value
-
-};
-
-
-
-if(editando === -1){
-
-equipes.push(equipe);
-
-}else{
-
-equipes[editando] = equipe;
-
-editando = -1;
-
-}
-
-
-
-localStorage.setItem("equipes",JSON.stringify(equipes));
-
-
-
+function limparCampos(){
 document.getElementById("nome").value="";
 document.getElementById("capitao").value="";
 document.getElementById("regiao").value="";
 document.getElementById("contato").value="";
-
-
-mostrarEquipes();
-
-
+editando=null;
+botao.textContent="Salvar Equipe";
 }
-
-
-
-
-function editarEquipe(index){
-
-
-let equipe = equipes[index];
-
-
-document.getElementById("nome").value = equipe.nome;
-
-document.getElementById("capitao").value = equipe.capitao;
-
-document.getElementById("regiao").value = equipe.regiao;
-
-document.getElementById("contato").value = equipe.contato;
-
-
-editando = index;
-
-
-}
-
-
-
-
-function excluirEquipe(index){
-
-
-let confirmar = confirm("Deseja excluir esta equipe?");
-
-
-if(confirmar){
-
-
-equipes.splice(index,1);
-
-
-localStorage.setItem("equipes",JSON.stringify(equipes));
-
-
-mostrarEquipes();
-
-
-}
-
-
-}
-
-
-
 
 function mostrarEquipes(){
+lista.replaceChildren();
 
-
-let lista=document.getElementById("lista");
-
-
-lista.innerHTML="";
-
-
-equipes.forEach((e,index)=>{
-
-
-lista.innerHTML += `
-
-<div class="equipe">
-
-<strong>${e.nome}</strong><br>
-
-Capitão: ${e.capitao}<br>
-
-Região: ${e.regiao}<br>
-
-Contato: ${e.contato}<br><br>
-
-
-<button class="editar" onclick="editarEquipe(${index})">
-
-Editar
-
-</button>
-
-
-<button class="excluir" onclick="excluirEquipe(${index})">
-
-Excluir
-
-</button>
-
-
-</div>
-
-`;
-
-});
-
-
+if(equipes.length===0){
+lista.textContent="Nenhuma equipe cadastrada.";
+return;
 }
 
+equipes.forEach(e=>{
+const card=document.createElement("div");
+card.className="equipe";
 
+const nome=document.createElement("strong");
+nome.textContent=e.nome || "";
+card.appendChild(nome);
+
+card.appendChild(document.createElement("br"));
+card.append("Capitão: "+(e.capitao || ""));
+card.appendChild(document.createElement("br"));
+card.append("Região: "+(e.regiao || ""));
+card.appendChild(document.createElement("br"));
+card.append("Contato: "+(e.contato || ""));
+
+const editar=document.createElement("button");
+editar.className="editar";
+editar.textContent="Editar";
+editar.onclick=()=>editarEquipe(e.id);
+
+const excluir=document.createElement("button");
+excluir.className="excluir";
+excluir.textContent="Excluir";
+excluir.onclick=()=>excluirEquipe(e.id);
+
+card.appendChild(editar);
+card.appendChild(excluir);
+lista.appendChild(card);
+});
+}
+
+window.salvarEquipe=async function(){
+if(!usuarioAutorizado){
+alert("Apenas o administrador pode cadastrar equipes.");
+return;
+}
+
+const equipe={
+nome:document.getElementById("nome").value.trim(),
+capitao:document.getElementById("capitao").value.trim(),
+regiao:document.getElementById("regiao").value.trim(),
+contato:document.getElementById("contato").value.trim()
+};
+
+if(!equipe.nome){
+alert("Informe o nome da equipe.");
+return;
+}
+
+botao.disabled=true;
+
+try{
+if(editando){
+await updateDoc(doc(db,"equipes",editando),{
+...equipe,
+atualizadoEm:serverTimestamp()
+});
+}else{
+await addDoc(colecao,{
+...equipe,
+criadoEm:serverTimestamp(),
+atualizadoEm:serverTimestamp()
+});
+}
+
+limparCampos();
+status.textContent="Equipe salva com sucesso!";
+}catch(erro){
+console.error(erro);
+alert("Não foi possível salvar. Verifique sua conexão e as regras do Firebase.");
+}finally{
+botao.disabled=false;
+}
+};
+
+window.editarEquipe=function(id){
+if(!usuarioAutorizado)return;
+
+const equipe=equipes.find(e=>e.id===id);
+if(!equipe)return;
+
+document.getElementById("nome").value=equipe.nome || "";
+document.getElementById("capitao").value=equipe.capitao || "";
+document.getElementById("regiao").value=equipe.regiao || "";
+document.getElementById("contato").value=equipe.contato || "";
+
+editando=id;
+botao.textContent="Atualizar Equipe";
+window.scrollTo({top:0,behavior:"smooth"});
+};
+
+window.excluirEquipe=async function(id){
+if(!usuarioAutorizado)return;
+
+if(!confirm("Deseja excluir esta equipe?"))return;
+
+try{
+await deleteDoc(doc(db,"equipes",id));
+status.textContent="Equipe excluída.";
+}catch(erro){
+console.error(erro);
+alert("Não foi possível excluir a equipe.");
+}
+};
+
+onAuthStateChanged(auth, usuario=>{
+usuarioAutorizado=!!usuario && usuario.uid===ADMIN_UID;
+
+if(!usuarioAutorizado){
+status.textContent="Acesso administrativo necessário para cadastrar ou editar.";
+botao.disabled=true;
+}else{
+status.textContent="Administrador conectado. Sincronizando equipes...";
+botao.disabled=false;
+}
+});
+
+onSnapshot(colecao,(snapshot)=>{
+equipes=snapshot.docs.map(d=>({
+id:d.id,
+...d.data()
+}));
 
 mostrarEquipes();
-
-
-
+if(usuarioAutorizado){
+status.textContent="Equipes sincronizadas com o Firebase.";
+}
+},erro=>{
+console.error(erro);
+status.textContent="Erro ao carregar equipes do Firebase.";
+});
 </script>
-
-
 </body>
-
 </html>
