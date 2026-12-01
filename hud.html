@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCC - HUD</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    background: transparent;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+.hud {
+    width: 85%;
+    max-width: 1100px;
+    min-height: 58px;
+    margin: 12px auto 0;
+    padding: 7px 12px;
+
+    display: grid;
+    grid-template-columns: 1fr 105px 1fr;
+    align-items: center;
+    gap: 8px;
+
+    background: rgba(5, 10, 20, 0.96);
+    border: 1px solid #245ca5;
+    border-top: 3px solid #1685ff;
+    border-radius: 8px;
+
+    box-shadow: 0 5px 18px rgba(0,0,0,.35);
+}
+
+.team {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.team.right {
+    justify-content: flex-end;
+    text-align: right;
+}
+
+.logo {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #102b4d;
+    border: 1px solid #318cff;
+    border-radius: 6px;
+
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.team-info {
+    min-width: 0;
+}
+
+.team-name {
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: .5px;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.team-label {
+    margin-top: 3px;
+    color: #83a9d8;
+    font-size: 8px;
+    letter-spacing: 1px;
+}
+
+.center {
+    text-align: center;
+    border-left: 1px solid #263b59;
+    border-right: 1px solid #263b59;
+    padding: 0 5px;
+}
+
+.format {
+    color: #66aaff;
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.score {
+    margin: 2px 0;
+    font-size: 21px;
+    font-weight: bold;
+    line-height: 1.1;
+}
+
+.map {
+    color: #b6c8df;
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+@media (max-width: 600px) {
+    .hud {
+        width: 85%;
+        min-height: 50px;
+        padding: 5px 7px;
+        grid-template-columns: minmax(0,1fr) 82px minmax(0,1fr);
+        gap: 4px;
+    }
+
+    .team {
+        gap: 5px;
+    }
+
+    .logo {
+        width: 27px;
+        height: 27px;
+        font-size: 10px;
+    }
+
+    .team-name {
+        font-size: 9px;
+    }
+
+    .team-label {
+        font-size: 6px;
+    }
+
+    .format {
+        font-size: 7px;
+    }
+
+    .score {
+        font-size: 18px;
+    }
+
+    .map {
+        font-size: 7px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="hud">
+
+    <!-- EQUIPE 1 -->
+    <div class="team">
+
+        <div class="logo" id="logoA">KZ</div>
+
+        <div class="team-info">
+            <div class="team-name" id="teamA">
+                KAMIKAZE
+            </div>
+
+            <div class="team-label">
+                EQUIPE AZUL
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PLACAR CENTRAL -->
+    <div class="center">
+
+        <div class="format" id="format">
+            MD3
+        </div>
+
+        <div class="score">
+            <span id="mapsA">1</span>
+            :
+            <span id="mapsB">0</span>
+        </div>
+
+        <div class="map" id="mapName">
+            ASCENT
+        </div>
+
+    </div>
+
+    <!-- EQUIPE 2 -->
+    <div class="team right">
+
+        <div class="team-info">
+            <div class="team-name" id="teamB">
+                EQUIPE B
+            </div>
+
+            <div class="team-label">
+                EQUIPE ADVERSÁRIA
+            </div>
+        </div>
+
+        <div class="logo" id="logoB">B</div>
+
+    </div>
+
+</div>
+
+<script>
+
+// DADOS DE DEMONSTRAÇÃO
+// Depois vamos conectar ao Firebase do VCC.
+
+const partida = {
+
+    equipeA: "KAMIKAZE",
+    equipeB: "EQUIPE B",
+
+    logoA: "KZ",
+    logoB: "B",
+
+    mapasA: 1,
+    mapasB: 0,
+
+    mapa: "ASCENT",
+    formato: "MD3"
+
+};
+
+// ATUALIZA A HUD
+
+document.getElementById("teamA").textContent =
+    partida.equipeA;
+
+document.getElementById("teamB").textContent =
+    partida.equipeB;
+
+document.getElementById("logoA").textContent =
+    partida.logoA;
+
+document.getElementById("logoB").textContent =
+    partida.logoB;
+
+document.getElementById("mapsA").textContent =
+    partida.mapasA;
+
+document.getElementById("mapsB").textContent =
+    partida.mapasB;
+
+document.getElementById("mapName").textContent =
+    partida.mapa;
+
+document.getElementById("format").textContent =
+    partida.formato;
+
+</script>
+
+</body>
+</html>
