@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCC - Configurações</title>
+<style>
+* { box-sizing: border-box; font-family: Arial, sans-serif; }
+body { margin: 0; padding: 24px; background: #f1f1f1; visibility: hidden; }
+.container { max-width: 900px; margin: auto; background: white; padding: 24px; border-radius: 10px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 20px; }
+.card { border: 1px solid #ddd; border-radius: 8px; padding: 18px; }
+.card a { display: inline-block; margin-top: 10px; padding: 11px 16px; background: #0066ff; color: white; text-decoration: none; border-radius: 5px; }
+#status { color: #2563eb; }
+</style>
+<link rel="stylesheet" href="vcc-theme.css">
+</head>
+<body>
+<main class="container">
+<h1>⚙️ Configurações</h1>
+<p id="status">Verificando acesso administrativo...</p>
+<p>As alterações do campeonato são feitas nas áreas abaixo e sincronizadas pelo Firebase quando aplicável.</p>
+<div class="grid">
+<section class="card"><h2>Equipes e jogadores</h2><p>Cadastre equipes, logos e jogadores do campeonato.</p><a href="equipes.html">Gerenciar equipes</a><br><a href="jogadores.html">Gerenciar jogadores</a></section>
+<section class="card"><h2>Partidas e playoffs</h2><p>Agende partidas, registre resultados e organize os confrontos.</p><a href="partidas.html">Gerenciar partidas</a><br><a href="playoffs.html">Gerenciar playoffs</a></section>
+<section class="card"><h2>Ranking e estatísticas</h2><p>Confira a classificação calculada automaticamente e atualize os números dos jogadores.</p><a href="classificacao.html">Ver classificação</a><br><a href="estatisticas.html">Gerenciar estatísticas</a></section>
+<section class="card"><h2>Transmissão</h2><p>Abra a HUD conectada às partidas do Firebase para usar na live.</p><a href="hud.html">Abrir HUD</a></section>
+</div>
+<p><a href="painel.html">⬅ Voltar ao painel</a></p>
+</main>
+<script type="module">
+import { protegerAdmin } from "./admin-guard.js";
+protegerAdmin(() => {
+    document.getElementById("status").textContent = "Administrador conectado.";
+});
+</script>
+</body>
+</html>

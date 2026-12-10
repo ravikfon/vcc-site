@@ -15,6 +15,7 @@
 }
 
 body {
+    visibility: hidden;
     background: #f1f1f1;
     padding: 20px;
     margin: 0;
@@ -99,6 +100,7 @@ Cadastrar Jogador
 <script type="module">
 
 import { db } from "./firebase.js";
+import { protegerAdmin } from "./admin-guard.js";
 
 import {
     collection,
@@ -122,10 +124,13 @@ let jogadores = [];
 let equipesCarregadas = false;
 let jogadoresCarregados = false;
 let migrando = false;
+let acessoAutorizado = false;
+let sistemaIniciado = false;
 
 
 // CARREGAR EQUIPES DO FIREBASE
 
+function observarEquipes() {
 onSnapshot(
     collection(db, "equipes"),
 
@@ -156,6 +161,7 @@ onSnapshot(
 
     }
 );
+}
 
 
 // MOSTRAR EQUIPES NO SELECT
@@ -192,6 +198,7 @@ function carregarEquipes() {
 function atualizarBotao() {
 
     btnSalvar.disabled =
+        !acessoAutorizado ||
         !equipesCarregadas ||
         !jogadoresCarregados ||
         equipes.length === 0;
@@ -276,6 +283,7 @@ async function migrarJogadoresAntigos() {
 
 // CARREGAR JOGADORES DO FIREBASE
 
+function observarJogadores() {
 onSnapshot(
     collection(db, "jogadores"),
 
@@ -316,11 +324,14 @@ onSnapshot(
 
     }
 );
+}
 
 
 // SALVAR JOGADOR
 
 window.salvarJogador = async function() {
+
+    if (!acessoAutorizado) return;
 
     const nome = nomeInput.value.trim();
     const nick = nickInput.value.trim();
@@ -430,6 +441,8 @@ function mostrarJogadores() {
 
 window.excluirJogador = async function(id) {
 
+    if (!acessoAutorizado) return;
+
     if (!confirm("Deseja realmente excluir este jogador?")) {
         return;
     }
@@ -452,6 +465,17 @@ window.excluirJogador = async function(id) {
     }
 
 };
+
+protegerAdmin(() => {
+    acessoAutorizado = true;
+    status.textContent = "Administrador conectado. Carregando dados...";
+    if (!sistemaIniciado) {
+        sistemaIniciado = true;
+        observarEquipes();
+        observarJogadores();
+    }
+    atualizarBotao();
+});
 
 </script>
 

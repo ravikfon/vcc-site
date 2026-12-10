@@ -15,6 +15,7 @@
 }
 
 body {
+    visibility: hidden;
     margin: 0;
     padding: 20px;
     background: #111827;
@@ -115,7 +116,8 @@ tr:hover {
 
 <h1>🏆 Classificação VCC</h1>
 
-<p id="status">Carregando classificação...</p>
+<p id="status">Verificando acesso administrativo...</p>
+<p style="text-align:center">Classificação calculada automaticamente a partir das partidas finalizadas.</p>
 
 <div class="tabela-container">
 
@@ -141,7 +143,7 @@ tr:hover {
 
 </div>
 
-<a class="voltar" href="index.html">
+<a class="voltar" href="painel.html">
 ⬅ Voltar ao painel
 </a>
 
@@ -150,6 +152,7 @@ tr:hover {
 <script type="module">
 
 import { db } from "./firebase.js";
+import { protegerAdmin } from "./admin-guard.js";
 
 import {
     collection,
@@ -342,6 +345,7 @@ function mostrarTabela(tabela) {
 
 // EQUIPES
 
+function observarEquipes() {
 onSnapshot(
     collection(db, "equipes"),
 
@@ -371,10 +375,12 @@ onSnapshot(
 
     }
 );
+}
 
 
 // PARTIDAS
 
+function observarPartidas() {
 onSnapshot(
     collection(db, "partidas"),
 
@@ -404,6 +410,17 @@ onSnapshot(
 
     }
 );
+}
+
+let sistemaIniciado = false;
+protegerAdmin(() => {
+    status.textContent = "Administrador conectado. Carregando classificação...";
+    if (!sistemaIniciado) {
+        sistemaIniciado = true;
+        observarEquipes();
+        observarPartidas();
+    }
+});
 
 </script>
 

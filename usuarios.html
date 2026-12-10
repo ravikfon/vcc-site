@@ -11,6 +11,7 @@
 <style>
 
 body{
+visibility:hidden;
 font-family:Arial;
 background:#f1f1f1;
 padding:20px;
@@ -80,7 +81,9 @@ background:red;
 </div>
 
 
-<script>
+<script type="module">
+import { protegerAdmin } from "./admin-guard.js";
+let acessoAutorizado=false;
 
 let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
 
@@ -88,7 +91,8 @@ let editando = -1;
 
 
 
-function salvar(){
+window.salvar=function(){
+if(!acessoAutorizado)return;
 
 let nome = document.getElementById("nome").value;
 let email = document.getElementById("email").value;
@@ -125,14 +129,15 @@ document.getElementById("email").value="";
 document.getElementById("telefone").value="";
 
 
-mostrar();
+protegerAdmin(()=>{acessoAutorizado=true;mostrar();});
 
 }
 
 
 
 
-function editarUsuario(index){
+window.editarUsuario=function(index){
+if(!acessoAutorizado)return;
 
 let usuario = usuarios[index];
 
@@ -151,7 +156,8 @@ editando = index;
 
 
 
-function excluirUsuario(index){
+window.excluirUsuario=function(index){
+if(!acessoAutorizado)return;
 
 usuarios.splice(index,1);
 
@@ -169,48 +175,29 @@ mostrar();
 function mostrar(){
 
 let lista = document.getElementById("lista");
-
-
 lista.innerHTML="";
 
-
 usuarios.forEach((u,index)=>{
-
-
-lista.innerHTML += `
-
-<div class="usuario">
-
-<strong>${u.nome}</strong><br>
-
-${u.email}<br>
-
-${u.telefone}<br><br>
-
-
-<button onclick="editarUsuario(${index})">
-
-Editar
-
-</button>
-
-
-<button class="excluir" onclick="excluirUsuario(${index})">
-
-Excluir
-
-</button>
-
-
-</div>
-
-`;
-
+const card=document.createElement("div");
+card.className="usuario";
+const nome=document.createElement("strong");
+nome.textContent=u.nome || "";
+const email=document.createElement("div");
+email.textContent=u.email || "";
+const telefone=document.createElement("div");
+telefone.textContent=u.telefone || "";
+const editar=document.createElement("button");
+editar.textContent="Editar";
+editar.onclick=()=>window.editarUsuario(index);
+const excluir=document.createElement("button");
+excluir.className="excluir";
+excluir.textContent="Excluir";
+excluir.onclick=()=>window.excluirUsuario(index);
+card.append(nome,email,telefone,editar,excluir);
+lista.appendChild(card);
 });
 
-
 }
-
 
 
 mostrar();
